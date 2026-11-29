@@ -266,7 +266,7 @@ static void test_ext_index_beyond_int() {
         std::vector<uint8_t> buf;
         PerEncodeStream s{buf};
         PerCodec::instance().encode(s, BigExtEnum::asn_DEF, &e);
-        check("  ...is read-only: PER encode fails", s.encode_failed());
+        check("  ...is an unsupported extension: PER encode fails", s.encode_failed());
     }
     ChoiceWithExt c{};
     check("choice ext index 0x7FFFFFFF rejected", !per_dec(uper, ChoiceWithExt::asn_DEF, &c));

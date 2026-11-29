@@ -936,8 +936,8 @@ struct AnyJerHandler final : IJerTypeHandler {
 // ENUMERATED → json: "identifier" (quoted, X.697 §8.4)
 struct EnumeratedJerHandler final : IJerTypeHandler {
     /// @brief Encode an ENUMERATED as its quoted identifier (X.697 §8.4).
-    ///        An unknown item of a newer schema version is read-only
-    ///        (X.680 §52.1) and fails the encode; a number that is no item
+    ///        An unknown item of a newer schema version is an unsupported
+    ///        extension (X.680 §52.1) and fails the encode; a number that is no item
     ///        of a non-extensible type is written as a bare number.
     void encode(const JerCodec&, JerEncodeStream& s,
                 const TypeDescriptor& def, const Asn1Object* src) const override {

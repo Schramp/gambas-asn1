@@ -488,7 +488,7 @@ public final class XerObject {
 
     /**
      * The item's identifier as an empty element (X.693 §9.3). An item of a
-     * newer schema version is read-only (X.680 §52.1) and fails the encode;
+     * newer schema version is an unsupported extension (X.680 §52.1) and fails the encode;
      * so does a value outside the table, which has no XER form.
      */
     private static void encodeEnumerated(EnumSlot slot, EnumSpec spec, XerWriter w) {

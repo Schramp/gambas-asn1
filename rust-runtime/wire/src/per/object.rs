@@ -43,7 +43,7 @@ fn encode_bare(m: MemberRef, c: &Constraints, w: &mut Writer, opts: Option<&crat
         MemberRef::Choice(inner) => encode_choice_content(inner, w, opts),
         MemberRef::SeqOf(inner) => encode_seqof_content(inner, c, w, opts),
         MemberRef::Enumerated(slot, spec) => match slot.enum_unknown() {
-            // An item of a newer schema version is read-only (X.680 §52.1).
+            // An item of a newer schema version is an unsupported extension (X.680 §52.1).
             Some(u) => Err(crate::spec::enumerated::unknown_encode_error(spec, u, "PER")),
             None => crate::per::enumerated::encode_enum(w, spec, slot.enum_get()),
         },
@@ -401,7 +401,7 @@ fn choice_root_count(obj: &dyn Asn1Choice) -> usize {
 pub fn encode_choice_content(obj: &dyn Asn1Choice, w: &mut Writer, opts: Option<&crate::containing::ContainedOptions>) -> Result<(), EncodeError> {
     let Some(def_idx) = obj.active_index() else {
         // Nothing selected, or an alternative of a newer schema version,
-        // which is read-only (X.680 §52.1).
+        // which is an unsupported extension (X.680 §52.1).
         return Err(crate::spec::object::no_alternative_selected(obj, "PER"));
     };
     let alt = &obj.spec().alternatives[def_idx];

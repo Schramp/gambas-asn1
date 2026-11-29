@@ -23,7 +23,8 @@ namespace detail { struct UnknownContent; }
 /// | UnknownOrdinal | PER decode (X.691 §14)     | the extension ordinal    |
 /// | UnknownIdentifier | XER/JER decode (X.693 §8.6.4) | 0 (the name is not kept) |
 ///
-/// An unknown item is read-only: no encoder writes it, in any codec (an
+/// An unknown item is an unsupported extension, kept as read for inspection
+/// only: no encoder writes it, in any codec (an
 /// application relaying it needs the newer schema), and only the decoders
 /// can set it. Check \c is_unknown() before reading \c value() as one of
 /// the items.

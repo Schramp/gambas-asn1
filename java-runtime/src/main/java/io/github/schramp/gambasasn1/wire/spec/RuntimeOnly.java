@@ -3,7 +3,7 @@ package io.github.schramp.gambasasn1.wire.spec;
 /**
  * Guard for the factories of content of a newer schema version
  * ({@link EnumUnknown}, {@link Asn1Choice.UnknownExtension}). Such content
- * is read-only (X.680 §52.1): only the runtime's decoders create it, and no
+ * is an unsupported extension (X.680 §52.1): only the runtime's decoders create it, and no
  * encoder writes it. The factories are public because the decoders live in
  * other packages; this check refuses a caller outside the runtime.
  */

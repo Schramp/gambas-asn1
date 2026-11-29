@@ -15,7 +15,7 @@ namespace detail { struct UnknownContent; }
 /// @brief View of an alternative of an extensible CHOICE that this schema
 ///        version does not define, kept as the codec carried it for
 ///        inspection (X.680 §52.1: extension additions are not a decoding
-///        error). It is read-only: no encoder writes it back, and only the
+///        error). It is an unsupported extension: no encoder writes it, and only the
 ///        decoders can set it. Valid until the CHOICE changes.
 ///
 /// BER carries the alternative's TLV: \c tag (constructed bit included) and
@@ -158,7 +158,7 @@ inline std::string choice_unknown_encode_error(const char* type_name, const Choi
 /// @brief Whether an encoder writes OPTIONAL, DEFAULT or extension member
 ///        \p mbr of \p owner: it is present, and is not a CHOICE holding an
 ///        alternative of a newer schema version. Such an alternative is
-///        read-only content (X.680 §52.1), so encoders leave the member out;
+///        an unsupported extension (X.680 §52.1), so encoders leave the member out;
 ///        where the CHOICE is mandatory its own encoder fails instead.
 /// @param mbr    Member descriptor with \c optional set.
 /// @param owner  The SEQUENCE/SET value holding it.

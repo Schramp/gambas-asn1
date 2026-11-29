@@ -81,7 +81,8 @@ pub enum EnumUnknownKind {
 /// @brief An ENUMERATED item of a newer schema version (X.680 §52.1), as
 ///        far as its codec carried it.
 ///
-/// Read-only: only this crate's decoders create one (there is no public
+/// An unsupported extension, kept for inspection only: only this crate's
+/// decoders create one (there is no public
 /// constructor), and no encoder writes it — every encode of it fails, the
 /// codec it came from included. Passing such an item on needs an
 /// application built from the newer schema.

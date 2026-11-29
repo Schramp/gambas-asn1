@@ -12,7 +12,8 @@ public interface Asn1Choice {
      * index past the known alternatives (X.691 §23.8) and the open-type
      * octets.
      *
-     * <p>Read-only: only the runtime's decoders create one (the factories
+     * <p>An unsupported extension, kept for inspection only: only the
+     * runtime's decoders create one (the factories
      * refuse any other caller), and no encoder writes it. A SEQUENCE/SET
      * member holding it is left out where the member is OPTIONAL, DEFAULT or
      * an extension addition; anywhere else the encode fails.
@@ -81,7 +82,7 @@ public interface Asn1Choice {
     /**
      * The encode error for a CHOICE with no known alternative to write:
      * nothing selected, or an alternative of a newer schema version, which is
-     * read-only.
+     * an unsupported extension.
      *
      * @param ch    the CHOICE
      * @param codec the encoding codec's name

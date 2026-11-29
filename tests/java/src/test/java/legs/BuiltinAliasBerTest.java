@@ -339,7 +339,7 @@ class BuiltinAliasBerTest {
         BerObject.decode(ext, new byte[] {0x0A, 0x01, 0x05});
         assertEquals(io.github.schramp.gambasasn1.wire.spec.EnumUnknown.Kind.VALUE, ext.unknown().kind());
         assertEquals(5, ext.unknown().value());
-        // Read-only (X.680 §52.1): no encoder writes it back.
+        // An unsupported extension (X.680 §52.1): kept for inspection, no encoder writes it.
         assertThrows(io.github.schramp.gambasasn1.wire.io.EncodeException.class, () -> BerObject.encode(ext));
     }
 

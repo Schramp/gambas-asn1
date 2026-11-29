@@ -1,6 +1,6 @@
 -- Two versions of one extensible CHOICE: an alternative a version-2 sender
 -- encodes reaches a version-1 decoder, which keeps it for inspection but
--- never encodes it (X.680 §52.1: newer-schema content is read-only). The
+-- never encodes it (X.680 §52.1: unsupported extensions are kept only for inspection). The
 -- Holder/Mandatory/List/ExtHolder types place the CHOICE where an encoder
 -- may leave it out (OPTIONAL, extension addition) and where it may not.
 ChoiceUnknownV1 DEFINITIONS AUTOMATIC TAGS ::= BEGIN

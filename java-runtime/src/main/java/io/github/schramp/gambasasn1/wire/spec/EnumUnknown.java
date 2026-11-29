@@ -4,7 +4,8 @@ package io.github.schramp.gambasasn1.wire.spec;
  * An ENUMERATED item of a newer schema version (X.680 §52.1), as far as its
  * codec carried it. Only an extensible ENUMERATED holds one.
  *
- * <p>Read-only: only the runtime's decoders create one (the factories refuse
+ * <p>An unsupported extension, kept for inspection only: only the
+ * runtime's decoders create one (the factories refuse
  * any other caller), and no encoder writes it — every encode of it fails,
  * the codec it came from included. Passing such an item on needs an
  * application built from the newer schema.

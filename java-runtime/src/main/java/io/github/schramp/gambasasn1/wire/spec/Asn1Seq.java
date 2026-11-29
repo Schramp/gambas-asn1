@@ -23,7 +23,7 @@ public interface Asn1Seq {
      * Member {@code index} of {@code s} as every encoder sees it: also
      * {@link MemberRef#ABSENT} for an OPTIONAL, DEFAULT or extension-addition
      * member holding a CHOICE alternative of a newer schema version. Such an
-     * alternative is read-only (X.680 §52.1), so encoders leave the member
+     * alternative is an unsupported extension (X.680 §52.1), so encoders leave the member
      * out; where the CHOICE is mandatory its own encoder fails.
      *
      * @param s     the SEQUENCE/SET

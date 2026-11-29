@@ -261,7 +261,7 @@ public final class BerObject {
             case MemberRef.Unsupported(String reason) -> throw new EncodeException(reason);
             case MemberRef.Primitive(var p, var owner) -> BerPrimitive.encode(p, framing, out);
             case MemberRef.Enumerated(EnumSlot slot, var spec) -> {
-                // An item of a newer schema version is read-only (X.680 §52.1).
+                // An item of a newer schema version is an unsupported extension (X.680 §52.1).
                 EnumUnknown u = slot.enumUnknown();
                 if (u != null) {
                     throw new EncodeException(u.encodeError(spec, "BER"));
@@ -633,7 +633,7 @@ public final class BerObject {
 
     /**
      * The selected alternative under its row's framing (X.690 §8.13). An
-     * alternative of a newer schema version is read-only (X.680 §52.1) and
+     * alternative of a newer schema version is an unsupported extension (X.680 §52.1) and
      * fails the encode.
      */
     private static void encodeChoiceAlternative(Asn1Choice c, ByteSink out, ContainedOptions opts) {
@@ -643,7 +643,7 @@ public final class BerObject {
             return;
         }
         // Nothing selected, or an alternative of a newer schema version,
-        // which is read-only (X.680 §52.1).
+        // which is an unsupported extension (X.680 §52.1).
         throw new EncodeException(Asn1Choice.noAlternativeError(c, "BER"));
     }
 

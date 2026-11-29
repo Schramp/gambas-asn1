@@ -956,7 +956,7 @@ public:
     /// @brief Encode an ENUMERATED (X.691 §14): a root item's index in the
     ///        minimum bits, an extension item's ordinal as a normally small
     ///        number (§11.6). An unknown item of a newer schema version
-    ///        (read-only, X.680 §52.1) or a value that is no item fails the
+    ///        (an unsupported extension, X.680 §52.1) or a value that is no item fails the
     ///        encode.
     void encode(const PerCodec&, PerEncodeStream& stream,
                 const TypeDescriptor& def, const Asn1Object* src) const override {
@@ -1431,15 +1431,15 @@ class ChoicePerHandler final : public IPerTypeHandler {
 public:
     /// @brief Encode a CHOICE (X.691 §23): the root index, or the extension
     ///        bit and an extension alternative as an open type. An
-    ///        alternative of a newer schema version is read-only
-    ///        (X.680 §52.1) and fails the encode, as does no selection.
+    ///        alternative of a newer schema version is an unsupported
+    ///        extension (X.680 §52.1) and fails the encode, as does no selection.
     void encode(const PerCodec& codec, PerEncodeStream& stream,
                 const TypeDescriptor& def, const Asn1Object* src) const override {
         const auto& spec = *def.choice_spec;
         const ChoiceInterface* ch = static_cast<const ChoiceInterface*>(src);
         int pr = ch->_present;
         if (auto ext = ch->unknown_extension(); pr <= 0 && ext) {
-            // Read-only content of a newer schema version (X.680 §52.1).
+            // An unsupported extension (X.680 §52.1).
             stream.set_encode_failed(choice_unknown_encode_error(def.name, *ext, "PER").c_str());
             return;
         }
