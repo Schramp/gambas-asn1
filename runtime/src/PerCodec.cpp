@@ -1,3 +1,4 @@
+#include <asn1cpp/codec/UnknownContent.hpp>
 #include <cassert>
 #include <algorithm>
 #include <bit>
@@ -954,18 +955,13 @@ class EnumeratedPerHandler final : public IPerTypeHandler {
 public:
     /// @brief Encode an ENUMERATED (X.691 §14): a root item's index in the
     ///        minimum bits, an extension item's ordinal as a normally small
-    ///        number (§11.6). An unknown item read from PER writes its
-    ///        ordinal back; a value that is no item, or an unknown item
-    ///        read from another codec, fails the encode.
+    ///        number (§11.6). An unknown item of a newer schema version
+    ///        (read-only, X.680 §52.1) or a value that is no item fails the
+    ///        encode.
     void encode(const PerCodec&, PerEncodeStream& stream,
                 const TypeDescriptor& def, const Asn1Object* src) const override {
         const auto& ev = *static_cast<const EnumValue*>(src);
         const EnumSpec& spec = *def.enum_spec;
-        if (ev.unknown_kind() == EnumValue::Unknown::Ordinal) {
-            stream.put_bits(1, 1, "ENUM.ext");
-            put_nsnn(stream, static_cast<int>(ev.value()));
-            return;
-        }
         if (ev.is_unknown()) {
             stream.set_encode_failed(enum_unknown_encode_error(def.name, ev, "PER").c_str());
             return;
@@ -1026,7 +1022,7 @@ public:
             // Compare before adding: the ordinal is any value up to INT_MAX
             // (X.691 §11.6 sets no limit), so root count + ordinal can overflow.
             if (*ord >= spec.count - rcount) {
-                static_cast<EnumValue*>(dest)->set_unknown_ordinal(*ord);
+                detail::UnknownContent::set_ordinal(*static_cast<EnumValue*>(dest), *ord);
                 return decode_ok();
             }
             static_cast<EnumValue*>(dest)->set(spec.entries[rcount + *ord].value);
@@ -1202,6 +1198,11 @@ private:
 
 class SequencePerHandler final : public IPerTypeHandler {
 public:
+    /// @brief Encode a SEQUENCE/SET (X.691 §19): extension bit, root
+    ///        presence bitmap, root members, then the extension additions
+    ///        as open types. Presence comes from optional_member_encoded, so
+    ///        a member holding a CHOICE alternative of a newer schema version
+    ///        is absent in the bitmaps and the member list alike.
     void encode(const PerCodec& codec, PerEncodeStream& stream,
                 const TypeDescriptor& def, const Asn1Object* src) const override {
         const auto& spec = *def.sequence_spec;
@@ -1212,7 +1213,7 @@ public:
         bool has_ext = false;
         if (spec.ext_at >= 0) {
             for (int i = root_end; i < spec.count; ++i) {
-                if (spec.members[i].optional_ops.is_present(src)) { has_ext = true; break; }
+                if (optional_member_encoded(spec.members[i], src)) { has_ext = true; break; }
             }
             stream.put_bits(has_ext ? 1 : 0, 1, "SEQ.ext");
         }
@@ -1221,14 +1222,14 @@ public:
             if (!mbr.optional) continue;
             bool suppress = mbr.has_default && mbr.is_default_equal &&
                            mbr.is_default_equal(src);
-            bool present = mbr.optional_ops.is_present(src) && !suppress;
+            bool present = optional_member_encoded(mbr, src) && !suppress;
             stream.put_bits(present ? 1 : 0, 1, "SEQ.preamble");
         }
         IEncodeStream& es = stream;
         for (int i = 0; i < root_end; ++i) {
             const auto& mbr = spec.members[i];
             if (!mbr.type_descriptor) continue;
-            if (mbr.optional && !mbr.optional_ops.is_present(src)) continue;
+            if (mbr.optional && !optional_member_encoded(mbr, src)) continue;
             if (mbr.has_default && mbr.is_default_equal &&
                 mbr.is_default_equal(src)) continue;
             const Asn1Object* mptr = mbr.optional_ops.member_ptr(src, mbr.offset);
@@ -1269,7 +1270,7 @@ public:
         bool is_group(int u) const { return spec.ext_unit_count > 0 && spec.ext_unit_group[u]; }
         bool present(int u, const Asn1Object* src) const {
             for (int i = begin(u); i < end(u); ++i)
-                if (spec.members[i].optional_ops.is_present(src)) return true;
+                if (optional_member_encoded(spec.members[i], src)) return true;
             return false;
         }
     };
@@ -1285,11 +1286,11 @@ public:
         PerEncodeStream gs{tmp};
         for (int i = begin; i < end; ++i)
             if (spec.group_member_optional[i])
-                gs.put_bits(spec.members[i].optional_ops.is_present(src) ? 1 : 0, 1, "GROUP.bitmap");
+                gs.put_bits(optional_member_encoded(spec.members[i], src) ? 1 : 0, 1, "GROUP.bitmap");
         IEncodeStream& es = gs;
         for (int i = begin; i < end; ++i) {
             const auto& mbr = spec.members[i];
-            if (!mbr.optional_ops.is_present(src)) {
+            if (!optional_member_encoded(mbr, src)) {
                 // X.680 §24.12: a present group carries all its mandatory members.
                 if (!spec.group_member_optional[i]) stream.set_encode_failed("extension group member absent");
                 continue;
@@ -1428,21 +1429,18 @@ static DecodeResult decode_group_open_type(const PerCodec& codec, PerDecodeStrea
 
 class ChoicePerHandler final : public IPerTypeHandler {
 public:
+    /// @brief Encode a CHOICE (X.691 §23): the root index, or the extension
+    ///        bit and an extension alternative as an open type. An
+    ///        alternative of a newer schema version is read-only
+    ///        (X.680 §52.1) and fails the encode, as does no selection.
     void encode(const PerCodec& codec, PerEncodeStream& stream,
                 const TypeDescriptor& def, const Asn1Object* src) const override {
         const auto& spec = *def.choice_spec;
         const ChoiceInterface* ch = static_cast<const ChoiceInterface*>(src);
         int pr = ch->_present;
         if (auto ext = ch->unknown_extension(); pr <= 0 && ext) {
-            // An alternative of a newer schema version goes back as its
-            // extension index and open-type octets (X.691 §23.8).
-            if (ext->origin != ChoiceUnknownExtension::Origin::Per) {
-                stream.set_encode_failed(choice_unknown_encode_error(def.name, *ext, "PER").c_str());
-                return;
-            }
-            stream.put_bits(1, 1, "CHO.ext");
-            put_nsnn(stream, static_cast<int>(ext->index));
-            per_detail::put_octets(stream, ext->bytes.data(), ext->bytes.size());
+            // Read-only content of a newer schema version (X.680 §52.1).
+            stream.set_encode_failed(choice_unknown_encode_error(def.name, *ext, "PER").c_str());
             return;
         }
         if (pr <= 0 || pr > spec.count) {
@@ -1549,7 +1547,7 @@ public:
             // open-type octets so it can be relayed (X.680 §52.1, X.691 §23.8).
             auto bytes = PerCodec::take_ext(stream);
             if (!bytes) return decode_err(bytes.error());
-            ch->set_unknown_per(*ext_idx_r, *bytes);
+            detail::UnknownContent::set_per(*ch, *ext_idx_r, *bytes);
             return decode_ok();
         }
     }

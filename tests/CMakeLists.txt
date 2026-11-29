@@ -948,6 +948,14 @@ add_custom_command(
     OUTPUT  ${CHOICE_UNKNOWN_GEN_DIR}/MsgV1.hpp ${CHOICE_UNKNOWN_GEN_DIR}/MsgV1.cpp
             ${CHOICE_UNKNOWN_GEN_DIR}/MsgV2.hpp ${CHOICE_UNKNOWN_GEN_DIR}/MsgV2.cpp
             ${CHOICE_UNKNOWN_GEN_DIR}/MsgV2D.hpp ${CHOICE_UNKNOWN_GEN_DIR}/MsgV2D.cpp
+            ${CHOICE_UNKNOWN_GEN_DIR}/HolderV1.hpp ${CHOICE_UNKNOWN_GEN_DIR}/HolderV1.cpp
+            ${CHOICE_UNKNOWN_GEN_DIR}/HolderV2.hpp ${CHOICE_UNKNOWN_GEN_DIR}/HolderV2.cpp
+            ${CHOICE_UNKNOWN_GEN_DIR}/MandatoryV1.hpp ${CHOICE_UNKNOWN_GEN_DIR}/MandatoryV1.cpp
+            ${CHOICE_UNKNOWN_GEN_DIR}/MandatoryV2.hpp ${CHOICE_UNKNOWN_GEN_DIR}/MandatoryV2.cpp
+            ${CHOICE_UNKNOWN_GEN_DIR}/ListV1.hpp ${CHOICE_UNKNOWN_GEN_DIR}/ListV1.cpp
+            ${CHOICE_UNKNOWN_GEN_DIR}/ListV2.hpp ${CHOICE_UNKNOWN_GEN_DIR}/ListV2.cpp
+            ${CHOICE_UNKNOWN_GEN_DIR}/ExtHolderV1.hpp ${CHOICE_UNKNOWN_GEN_DIR}/ExtHolderV1.cpp
+            ${CHOICE_UNKNOWN_GEN_DIR}/ExtHolderV2.hpp ${CHOICE_UNKNOWN_GEN_DIR}/ExtHolderV2.cpp
     COMMAND ${CMAKE_COMMAND} -E make_directory ${CHOICE_UNKNOWN_GEN_DIR}
     COMMAND $<TARGET_FILE:asn1cpp> ${CMAKE_CURRENT_SOURCE_DIR}/asn1/choice_unknown_test.asn1
                                    -o ${CHOICE_UNKNOWN_GEN_DIR}
@@ -956,7 +964,15 @@ add_custom_command(
 )
 add_executable(test_choice_unknown seq/test_choice_unknown.cpp
     ${CHOICE_UNKNOWN_GEN_DIR}/MsgV1.cpp ${CHOICE_UNKNOWN_GEN_DIR}/MsgV2.cpp
-    ${CHOICE_UNKNOWN_GEN_DIR}/MsgV2D.cpp)
+    ${CHOICE_UNKNOWN_GEN_DIR}/MsgV2D.cpp
+    ${CHOICE_UNKNOWN_GEN_DIR}/HolderV1.cpp
+    ${CHOICE_UNKNOWN_GEN_DIR}/HolderV2.cpp
+    ${CHOICE_UNKNOWN_GEN_DIR}/MandatoryV1.cpp
+    ${CHOICE_UNKNOWN_GEN_DIR}/MandatoryV2.cpp
+    ${CHOICE_UNKNOWN_GEN_DIR}/ListV1.cpp
+    ${CHOICE_UNKNOWN_GEN_DIR}/ListV2.cpp
+    ${CHOICE_UNKNOWN_GEN_DIR}/ExtHolderV1.cpp
+    ${CHOICE_UNKNOWN_GEN_DIR}/ExtHolderV2.cpp)
 target_include_directories(test_choice_unknown PRIVATE ${CHOICE_UNKNOWN_GEN_DIR})
 target_link_libraries(test_choice_unknown PRIVATE asn1cpp_runtime)
 add_test(NAME choice_unknown COMMAND test_choice_unknown)

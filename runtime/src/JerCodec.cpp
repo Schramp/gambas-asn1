@@ -6,6 +6,7 @@
  *   Copyright (c) 2003-2017 Lev Walkin <vlm@lionet.info>. All rights reserved.
  *   BSD licence.
  */
+#include <asn1cpp/codec/UnknownContent.hpp>
 #include <cassert>
 #include <cstdio>
 #include <cstring>
@@ -935,13 +936,13 @@ struct AnyJerHandler final : IJerTypeHandler {
 // ENUMERATED → json: "identifier" (quoted, X.697 §8.4)
 struct EnumeratedJerHandler final : IJerTypeHandler {
     /// @brief Encode an ENUMERATED as its quoted identifier (X.697 §8.4).
-    ///        An unknown item read from PER, XER or JER has no identifier
-    ///        here and fails the encode.
+    ///        An unknown item of a newer schema version is read-only
+    ///        (X.680 §52.1) and fails the encode; a number that is no item
+    ///        of a non-extensible type is written as a bare number.
     void encode(const JerCodec&, JerEncodeStream& s,
                 const TypeDescriptor& def, const Asn1Object* src) const override {
         const auto& ev = *static_cast<const EnumValue*>(src);
-        auto kind = ev.unknown_kind();
-        if (kind == EnumValue::Unknown::Ordinal || kind == EnumValue::Unknown::Identifier) {
+        if (ev.is_unknown()) {
             s.set_encode_failed(enum_unknown_encode_error(def.name, ev, "JER").c_str());
             return;
         }
@@ -980,7 +981,7 @@ struct EnumeratedJerHandler final : IJerTypeHandler {
                 }
             }
             if (spec.extensible) {
-                ev.set_unknown_identifier();
+                detail::UnknownContent::set_identifier(ev);
                 return decode_ok();
             }
             return decode_err(DecodeError("JER: unknown enum value: " + name));
@@ -1129,6 +1130,9 @@ static bool jer_value_may_be_null(const TypeDescriptor& def) {
 }
 
 struct SequenceJerHandler final : IJerTypeHandler {
+    /// @brief Encode a SEQUENCE/SET as a JSON object of its present members
+    ///        (X.697 §11); a member holding a CHOICE alternative of a newer
+    ///        schema version is left out (optional_member_encoded).
     void encode(const JerCodec& codec, JerEncodeStream& s,
                 const TypeDescriptor& def, const Asn1Object* src) const override {
         auto& os = s.os();
@@ -1144,7 +1148,7 @@ struct SequenceJerHandler final : IJerTypeHandler {
             if (contained) ++cnext;
             const auto& mbr = spec.members[i];
             if (!mbr.type_descriptor) continue;
-            if (mbr.optional && !mbr.optional_ops.is_present(src)) continue;
+            if (mbr.optional && !optional_member_encoded(mbr, src)) continue;
             if (!first) os << ',';
             first = false;
             const Asn1Object* mptr = mbr.optional_ops.member_ptr(src, mbr.offset);

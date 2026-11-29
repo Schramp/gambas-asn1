@@ -3,8 +3,8 @@
 //   ColorV1 ::= ENUMERATED { red, green, ..., cyan }
 //   ColorV2 ::= ENUMERATED { red, green, ..., cyan, magenta(10), yellow }
 // A version-2 value decoded with the version-1 type is kept as an unknown
-// item, re-encodes unchanged in the codec it came from, and fails to encode
-// in a codec that cannot represent it.
+// item and is read-only: every encoder fails on it, the codec it came from
+// included.
 #include <cstdio>
 #include <span>
 #include <sstream>
@@ -16,6 +16,7 @@
 #include "ColorV2.hpp"
 #include "FixedColor.hpp"
 #include "PaletteV1.hpp"
+#include "FixedPalette.hpp"
 
 using namespace asn1;
 static int failures = 0;
@@ -74,11 +75,9 @@ static void test_per() {
     check("v1 decodes v2 yellow", per_dec(wire, ColorV1::asn_DEF, &v1));
     check("  ...as unknown ordinal 2", v1.unknown_kind() == EnumValue::Unknown::Ordinal && v1.value() == 2);
     check("  ...matches no item", !(v1 == ColorV1::red) && !(v1 == ColorV1::cyan));
-    check("  ...re-encodes to the same bits", per_enc(ColorV1::asn_DEF, &v1) == wire);
-    ColorV2 back{};
-    check("  ...v2 reads yellow back", per_dec(per_enc(ColorV1::asn_DEF, &v1), ColorV2::asn_DEF, &back)
-                                       && back == ColorV2::yellow);
     bool failed = false;
+    per_enc(ColorV1::asn_DEF, &v1, &failed);
+    check("  ...PER encode fails (read-only)", failed);
     ber_enc(ColorV1::asn_DEF, &v1, &failed);
     check("  ...BER encode fails", failed);
     xer_enc(ColorV1::asn_DEF, &v1, &failed);
@@ -96,12 +95,37 @@ static void test_ber() {
     ColorV1 v1{};
     check("v1 decodes v2 magenta", ber_dec(wire, ColorV1::asn_DEF, &v1));
     check("  ...as unknown value 10", v1.unknown_kind() == EnumValue::Unknown::Value && v1.value() == 10);
-    check("  ...re-encodes to the same octets", ber_enc(ColorV1::asn_DEF, &v1) == wire);
     bool failed = false;
+    ber_enc(ColorV1::asn_DEF, &v1, &failed);
+    check("  ...BER encode fails (read-only)", failed);
     per_enc(ColorV1::asn_DEF, &v1, &failed);
     check("  ...PER encode fails", failed);
+    xer_enc(ColorV1::asn_DEF, &v1, &failed);
+    check("  ...XER encode fails", failed);
+    jer_enc(ColorV1::asn_DEF, &v1, &failed);
+    check("  ...JER encode fails", failed);
+    PaletteV1 p{};
+    ColorV2 m{ColorV2::magenta};
+    std::vector<uint8_t> pw{0x30, 0x06, 0x0A, 0x01, 0x00};
+    auto mw = ber_enc(ColorV2::asn_DEF, &m);
+    pw.insert(pw.end(), mw.begin(), mw.end());
+    check("  v1 decodes a list holding it", ber_dec(pw, asn_DEF_PaletteV1, &p) && p.size() == 2 && p[1].is_unknown());
+    xer_enc(asn_DEF_PaletteV1, &p, &failed);
+    check("  ...XER list encode fails", failed);
+
     FixedColor f{};
     check("non-extensible keeps the number as today", ber_dec(wire, FixedColor::asn_DEF, &f) && !f.is_unknown());
+    ber_enc(FixedColor::asn_DEF, &f, &failed);
+    check("  ...BER writes it back (constraint violation, counted)", !failed);
+    auto j = jer_enc(FixedColor::asn_DEF, &f, &failed);
+    check("  ...JER writes the bare number", !failed && j == "10");
+    xer_enc(FixedColor::asn_DEF, &f, &failed);
+    check("  ...XER encode fails (no item to name)", failed);
+    FixedPalette fp{};
+    fp.push_back(FixedColor{FixedColor::red});
+    fp.push_back(f);
+    xer_enc(asn_DEF_FixedPalette, &fp, &failed);
+    check("  ...XER list encode fails", failed);
 }
 
 static void test_text() {

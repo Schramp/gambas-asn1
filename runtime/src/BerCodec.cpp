@@ -1,3 +1,4 @@
+#include <asn1cpp/codec/UnknownContent.hpp>
 #include <algorithm>
 #include <cassert>
 #include <cstdio>
@@ -843,13 +844,12 @@ struct AnyBerHandler final : IBerTypeHandler {
 struct EnumeratedBerHandler final : IBerTypeHandler {
     constexpr EnumeratedBerHandler() : IBerTypeHandler(BerForm::Primitive) {}
     /// @brief Encode an ENUMERATED as its number (X.690 §8.4). An unknown
-    ///        item read from BER writes its number back; one read from PER,
-    ///        XER or JER has no number and fails the encode.
+    ///        item of a newer schema version is read-only (X.680 §52.1) and
+    ///        fails the encode.
     void encode(const BerCodec&, BerWriter& w,
                 const TypeDescriptor& def, const Asn1Object* src) const override {
         const auto& ev = *static_cast<const EnumValue*>(src);
-        auto kind = ev.unknown_kind();
-        if (kind == EnumValue::Unknown::Ordinal || kind == EnumValue::Unknown::Identifier) {
+        if (ev.is_unknown()) {
             w.set_encode_failed(enum_unknown_encode_error(def.name, ev, "BER").c_str());
             return;
         }
@@ -971,6 +971,11 @@ private:
 };
 
 struct SequenceBerHandler final : IBerTypeHandler {
+    /// @brief Encode a SEQUENCE/SET as one constructed TLV of its members
+    ///        (X.690 §8.9/§8.11). An absent OPTIONAL member, a DEFAULT member
+    ///        equal to its default, and a member holding a CHOICE alternative
+    ///        of a newer schema version (read-only, optional_member_encoded)
+    ///        are left out.
     void encode(const BerCodec& codec, BerWriter& w,
                 const TypeDescriptor& def, const Asn1Object* src) const override {
         const auto& spec = *def.sequence_spec;
@@ -978,7 +983,7 @@ struct SequenceBerHandler final : IBerTypeHandler {
             for (int i = 0; i < spec.count; ++i) {
                 const auto& mbr = spec.members[i];
                 if (!mbr.type_descriptor) continue;
-                if (mbr.optional && !mbr.optional_ops.is_present(src)) {
+                if (mbr.optional && !optional_member_encoded(mbr, src)) {
                     if (debug_flags() & DBG_BER_WRITE)
                         std::fprintf(stderr, "[BER-WRITE] %s.%s absent (optional)\n",
                                      def.name, mbr.name);
@@ -1211,19 +1216,17 @@ private:
 };
 
 struct ChoiceBerHandler final : IBerTypeHandler {
+    /// @brief Encode the selected alternative of a CHOICE (X.690 §8.13).
+    ///        An alternative of a newer schema version is read-only
+    ///        (X.680 §52.1) and fails the encode, as does no selection.
     void encode(const BerCodec& codec, BerWriter& w,
                 const TypeDescriptor& def, const Asn1Object* src) const override {
         const auto& spec = *def.choice_spec;
         const ChoiceInterface* ch = static_cast<const ChoiceInterface*>(src);
         int idx = ch->_present;
         if (auto ext = ch->unknown_extension(); idx <= 0 && ext) {
-            // An alternative of a newer schema version goes back as the TLV
-            // it arrived in (X.680 §52.1 relaying).
-            if (ext->origin != ChoiceUnknownExtension::Origin::Ber) {
-                w.set_encode_failed(choice_unknown_encode_error(def.name, *ext, "BER").c_str());
-                return;
-            }
-            w.write_primitive(ext->tag, ext->bytes);
+            // Read-only content of a newer schema version (X.680 §52.1).
+            w.set_encode_failed(choice_unknown_encode_error(def.name, *ext, "BER").c_str());
             return;
         }
         if (idx <= 0 || idx > spec.count) {
@@ -1393,7 +1396,7 @@ struct ChoiceBerHandler final : IBerTypeHandler {
                     def.name, (int)peek.cls, peek.number);
             auto unknown = r.read_tlv();
             if (!unknown) return decode_err(unknown.error());
-            ch->set_unknown_ber(unknown->tag, unknown->value);
+            detail::UnknownContent::set_ber(*ch, unknown->tag, unknown->value);
             return decode_ok();
         }
         if (debug_flags() & DBG_BER_CHOICE) {

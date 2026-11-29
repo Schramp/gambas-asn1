@@ -5,6 +5,8 @@
 
 namespace asn1 {
 
+namespace detail { struct UnknownContent; }
+
 /// @brief Base class for all generated ENUMERATED types.
 ///
 /// Generated code emits: class MyEnum : public asn1::EnumValue { enum Enm : long {...}; ... };
@@ -21,9 +23,10 @@ namespace asn1 {
 /// | UnknownOrdinal | PER decode (X.691 §14)     | the extension ordinal    |
 /// | UnknownIdentifier | XER/JER decode (X.693 §8.6.4) | 0 (the name is not kept) |
 ///
-/// An unknown item re-encodes unchanged in the codec it came from; a codec
-/// that cannot represent it fails the encode with an error naming it.
-/// Check \c is_unknown() before reading \c value() as one of the items.
+/// An unknown item is read-only: no encoder writes it, in any codec (an
+/// application relaying it needs the newer schema), and only the decoders
+/// can set it. Check \c is_unknown() before reading \c value() as one of
+/// the items.
 class EnumValue : public Asn1Object {
 public:
     /// @brief Which kind of item the value holds (see the class table).
@@ -39,13 +42,6 @@ public:
     /// @brief Store a known item's value.
     void set(long v)   { value_ = v; unknown_ = Unknown::None; }
 
-    /// @brief Store a value not among the items, read from BER.
-    void set_unknown_value(long v)        { value_ = v; unknown_ = Unknown::Value; }
-    /// @brief Store an extension ordinal past the known items, read from PER.
-    void set_unknown_ordinal(long ordinal) { value_ = ordinal; unknown_ = Unknown::Ordinal; }
-    /// @brief Record an identifier not among the items, read from XER or JER.
-    void set_unknown_identifier()          { value_ = 0; unknown_ = Unknown::Identifier; }
-
     /// @brief True when the value is an item this schema version does not define.
     bool    is_unknown() const   { return unknown_ != Unknown::None; }
     /// @brief The kind of unknown item held, \c Unknown::None for a known one.
@@ -60,6 +56,16 @@ public:
     friend bool operator==(const EnumValue& a, const EnumValue& b) {
         return a.unknown_ == b.unknown_ && a.value_ == b.value_;
     }
+
+private:
+    friend struct detail::UnknownContent;
+
+    /// @brief Store a value not among the items, read from BER or as a JER number.
+    void set_unknown_value(long v)        { value_ = v; unknown_ = Unknown::Value; }
+    /// @brief Store an extension ordinal past the known items, read from PER.
+    void set_unknown_ordinal(long ordinal) { value_ = ordinal; unknown_ = Unknown::Ordinal; }
+    /// @brief Record an identifier not among the items, read from XER or JER.
+    void set_unknown_identifier()          { value_ = 0; unknown_ = Unknown::Identifier; }
 };
 
 /// @brief Text naming an unknown ENUMERATED item for error messages, e.g.
@@ -74,7 +80,7 @@ inline std::string enum_unknown_text(const EnumValue& v) {
     return "value " + std::to_string(v.value());
 }
 
-/// @brief Encode error for an unknown item that \p codec cannot represent,
+/// @brief Encode error for an unknown item, which no encoder writes,
 ///        e.g. "ENUMERATED Color: extension item #3 of a newer schema
 ///        version has no BER encoding".
 inline std::string enum_unknown_encode_error(const char* type_name, const EnumValue& v, const char* codec) {
