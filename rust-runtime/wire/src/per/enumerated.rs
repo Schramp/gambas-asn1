@@ -32,13 +32,6 @@ pub fn encode_enum(w: &mut Writer, spec: &EnumSpec, value: i64) -> Result<(), En
     Ok(())
 }
 
-/// @brief Encodes an extension item of a newer schema version by the
-///        ordinal PER carried (X.691 §14): extension bit, then the ordinal.
-pub fn encode_unknown_ordinal(w: &mut Writer, ordinal: i64) {
-    w.put_bits(1, 1);
-    put_nsnn(w, ordinal);
-}
-
 /// @brief What a PER ENUMERATED field holds: an item's value, or the
 ///        ordinal of an extension item past the known ones.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -148,11 +141,12 @@ mod tests {
     }
 
     // X.680 §52.1: an extension ordinal past the known items is an item of
-    // a newer schema version, kept by its ordinal; it encodes back the same.
+    // a newer schema version, kept by its ordinal.
     #[test]
     fn unknown_extension_ordinal_is_kept() {
         let mut w = Writer::new();
-        encode_unknown_ordinal(&mut w, 5);
+        w.put_bits(1, 1);
+        put_nsnn(&mut w, 5);
         w.flush();
         let bytes = w.into_bytes();
         let mut r = Reader::new(&bytes);

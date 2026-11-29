@@ -65,37 +65,53 @@ pub fn validate_enum(v: i64, spec: &EnumSpec) -> i64 {
     }
 }
 
-/// @brief An ENUMERATED item of a newer schema version (X.680 §52.1), as
-///        far as its codec carried it.
+/// @brief Which part of an ENUMERATED item of a newer schema version its
+///        codec carried (see `EnumUnknown`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub enum EnumUnknown {
+pub enum EnumUnknownKind {
     /// BER: the number on the wire (also a JER bare number).
-    Value(i64),
+    Value,
     /// PER: the extension ordinal past the known items (X.691 §14).
-    Ordinal(i64),
+    Ordinal,
     /// XER/JER: an identifier the type does not define (X.693 §8.6.4);
     /// the name is not kept.
     Identifier,
 }
 
-impl EnumUnknown {
-    /// @brief The number it carries: value, ordinal, or 0 for an identifier.
-    pub fn raw(self) -> i64 {
-        match self {
-            EnumUnknown::Value(v) | EnumUnknown::Ordinal(v) => v,
-            EnumUnknown::Identifier => 0,
-        }
-    }
+/// @brief An ENUMERATED item of a newer schema version (X.680 §52.1), as
+///        far as its codec carried it.
+///
+/// Read-only: only this crate's decoders create one (there is no public
+/// constructor), and no encoder writes it — every encode of it fails, the
+/// codec it came from included. Passing such an item on needs an
+/// application built from the newer schema.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct EnumUnknown {
+    kind: EnumUnknownKind,
+    raw: i64,
 }
 
-/// @brief Encode error for an unknown item `codec` cannot represent, e.g.
+impl EnumUnknown {
+    /// @brief A number not among the items, read from BER or a JER bare number.
+    pub(crate) fn of_value(v: i64) -> Self { EnumUnknown { kind: EnumUnknownKind::Value, raw: v } }
+    /// @brief A PER extension ordinal past the known items.
+    pub(crate) fn of_ordinal(o: i64) -> Self { EnumUnknown { kind: EnumUnknownKind::Ordinal, raw: o } }
+    /// @brief An XER/JER identifier not among the items.
+    pub(crate) fn of_identifier() -> Self { EnumUnknown { kind: EnumUnknownKind::Identifier, raw: 0 } }
+    /// @brief Which part of the item its codec carried.
+    pub fn kind(self) -> EnumUnknownKind { self.kind }
+    /// @brief The number it carries: value, ordinal, or 0 for an identifier.
+    pub fn raw(self) -> i64 { self.raw }
+}
+
+/// @brief Encode error for an unknown item, which no encoder writes, e.g.
 ///        "ENUMERATED Color: extension item #3 of a newer schema version
 ///        has no BER encoding".
 pub fn unknown_encode_error(spec: &EnumSpec, u: EnumUnknown, codec: &str) -> crate::encode_error::EncodeError {
-    let what = match u {
-        EnumUnknown::Value(v) => format!("value {v}"),
-        EnumUnknown::Ordinal(o) => format!("extension item #{o}"),
-        EnumUnknown::Identifier => "an unknown identifier".to_string(),
+    let what = match u.kind() {
+        EnumUnknownKind::Value => format!("value {}", u.raw()),
+        EnumUnknownKind::Ordinal => format!("extension item #{}", u.raw()),
+        EnumUnknownKind::Identifier => "an unknown identifier".to_string(),
     };
     crate::encode_error::EncodeError::new(format!(
         "ENUMERATED {}: {what} of a newer schema version has no {codec} encoding", spec.name))
@@ -105,5 +121,5 @@ pub fn unknown_encode_error(spec: &EnumSpec, u: EnumUnknown, codec: &str) -> cra
 ///        type keeps it as `EnumUnknown::Value`, any other type refuses it.
 /// @return False when the slot refused the number.
 pub fn set_number(slot: &mut dyn crate::spec::object::EnumSlot, spec: &EnumSpec, v: i64) -> bool {
-    slot.enum_set(v) || (spec.extensible && slot.enum_set_unknown(EnumUnknown::Value(v)))
+    slot.enum_set(v) || (spec.extensible && slot.enum_set_unknown(EnumUnknown::of_value(v)))
 }

@@ -1544,7 +1544,7 @@ public:
                 }
             }
             // An alternative of a newer schema version: keep its index and
-            // open-type octets so it can be relayed (X.680 §52.1, X.691 §23.8).
+            // open-type octets for inspection (X.680 §52.1, X.691 §23.8).
             auto bytes = PerCodec::take_ext(stream);
             if (!bytes) return decode_err(bytes.error());
             detail::UnknownContent::set_per(*ch, *ext_idx_r, *bytes);

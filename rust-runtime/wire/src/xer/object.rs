@@ -29,15 +29,11 @@ fn encode_bare(m: MemberRef, out: &mut String, depth: usize, opts: Option<&crate
         MemberRef::Choice(inner) => encode_choice_content(inner, out, depth, opts),
         MemberRef::SeqOf(inner) => encode_seqof_content(inner, out, depth, opts),
         MemberRef::Enumerated(slot, spec) => {
-            // An unknown BER number is written as the number, like any value
-            // outside the items; an ordinal or identifier has no XER form.
+            // An item of a newer schema version is read-only (X.680 §52.1).
             if let Some(u) = slot.enum_unknown() {
-                if !matches!(u, crate::spec::enumerated::EnumUnknown::Value(_)) {
-                    return Err(crate::spec::enumerated::unknown_encode_error(spec, u, "XER"));
-                }
+                return Err(crate::spec::enumerated::unknown_encode_error(spec, u, "XER"));
             }
-            crate::ber::enumerated::xer_encode_enum(out, spec, slot.enum_get());
-            Ok(())
+            crate::ber::enumerated::xer_encode_enum(out, spec, slot.enum_get())
         }
     }
 }
@@ -150,7 +146,7 @@ pub fn encode_seq_content(obj: &dyn Asn1Seq, out: &mut String, depth: usize, opt
     let spec = obj.spec();
     let mut any = false;
     for (i, m) in spec.members.iter().enumerate() {
-        let member = obj.get_member(i);
+        let member = crate::spec::object::encoded_member(obj, i);
         if matches!(member, MemberRef::Absent) {
             continue;
         }

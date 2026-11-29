@@ -613,7 +613,8 @@ fn sibling_value(m: MemberRef) -> Option<i64> {
     match m {
         // An ordinal or identifier of a newer schema version is no value.
         MemberRef::Enumerated(slot, _) => match slot.enum_unknown() {
-            None | Some(crate::spec::enumerated::EnumUnknown::Value(_)) => Some(slot.enum_get()),
+            None => Some(slot.enum_get()),
+            Some(u) if u.kind() == crate::spec::enumerated::EnumUnknownKind::Value => Some(slot.enum_get()),
             Some(_) => None,
         },
         MemberRef::Primitive(PrimitiveRef::Integer(v)) => Some(v.0),

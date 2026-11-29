@@ -43,11 +43,7 @@ fn encode_bare(m: MemberRef, c: &Constraints, w: &mut Writer, opts: Option<&crat
         MemberRef::Choice(inner) => encode_choice_content(inner, w, opts),
         MemberRef::SeqOf(inner) => encode_seqof_content(inner, c, w, opts),
         MemberRef::Enumerated(slot, spec) => match slot.enum_unknown() {
-            // An unknown item encodes only as the ordinal PER carried.
-            Some(crate::spec::enumerated::EnumUnknown::Ordinal(o)) => {
-                crate::per::enumerated::encode_unknown_ordinal(w, o);
-                Ok(())
-            }
+            // An item of a newer schema version is read-only (X.680 §52.1).
             Some(u) => Err(crate::spec::enumerated::unknown_encode_error(spec, u, "PER")),
             None => crate::per::enumerated::encode_enum(w, spec, slot.enum_get()),
         },
@@ -87,7 +83,7 @@ fn decode_bare_level(m: MemberRefMut, c: &Constraints, r: &mut Reader) -> Result
             let ok = match crate::per::enumerated::decode_enum(r, spec)? {
                 DecodedEnum::Item(v) => slot.enum_set(v),
                 DecodedEnum::UnknownOrdinal(o) =>
-                    slot.enum_set_unknown(crate::spec::enumerated::EnumUnknown::Ordinal(o)),
+                    slot.enum_set_unknown(crate::spec::enumerated::EnumUnknown::of_ordinal(o)),
             };
             if ok {
                 Ok(())
@@ -147,8 +143,12 @@ impl PresenceBits {
     }
 }
 
+/// @brief Whether the SEQUENCE/SET encoder writes member `i`: presence
+///        bitmaps, extension bit and member list all read it, so a member
+///        holding a CHOICE alternative of a newer schema version is absent
+///        in each (`spec::object::encoded_member`).
 fn is_present(obj: &dyn Asn1Seq, i: usize) -> bool {
-    !matches!(obj.get_member(i), MemberRef::Absent)
+    !matches!(crate::spec::object::encoded_member(obj, i), MemberRef::Absent)
 }
 
 fn root_end(obj: &dyn Asn1Seq) -> usize {
@@ -400,16 +400,8 @@ fn choice_root_count(obj: &dyn Asn1Choice) -> usize {
 /// @see X.691 §23.
 pub fn encode_choice_content(obj: &dyn Asn1Choice, w: &mut Writer, opts: Option<&crate::containing::ContainedOptions>) -> Result<(), EncodeError> {
     let Some(def_idx) = obj.active_index() else {
-        // An alternative of a newer schema version goes back as its
-        // extension index and open-type octets (X.691 §23.8).
-        if let Some(ext) = obj.extract_unknown_extension() {
-            if ext.origin == crate::spec::choice::UnknownOrigin::Per {
-                w.put_bits(1, 1);
-                put_nsnn(w, ext.index);
-                put_octets(w, &ext.bytes);
-                return Ok(());
-            }
-        }
+        // Nothing selected, or an alternative of a newer schema version,
+        // which is read-only (X.680 §52.1).
         return Err(crate::spec::object::no_alternative_selected(obj, "PER"));
     };
     let alt = &obj.spec().alternatives[def_idx];
@@ -469,7 +461,7 @@ fn decode_choice_alternative(obj: &mut dyn Asn1Choice, r: &mut Reader) -> Result
         if def_idx >= obj.spec().alternatives.len() {
             // X.691 §23.8: an extension alternative this schema version
             // doesn't define still arrives as a complete open type. Keep its
-            // index and contents so it can be relayed (X.680 §52.1).
+            // index and contents for inspection (X.680 §52.1).
             let bytes = get_octets(r)?;
             obj.construct_unknown_extension(crate::spec::choice::UnknownExtension::per(ext_idx as i64, bytes));
             return Ok(());
