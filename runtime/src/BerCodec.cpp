@@ -1,3 +1,4 @@
+#include <asn1cpp/codec/UnknownContent.hpp>
 #include <algorithm>
 #include <cassert>
 #include <cstdio>
@@ -842,12 +843,22 @@ struct AnyBerHandler final : IBerTypeHandler {
 
 struct EnumeratedBerHandler final : IBerTypeHandler {
     constexpr EnumeratedBerHandler() : IBerTypeHandler(BerForm::Primitive) {}
+    /// @brief Encode an ENUMERATED as its number (X.690 §8.4). An unknown
+    ///        item of a newer schema version is an unsupported extension (X.680 §52.1) and
+    ///        fails the encode.
     void encode(const BerCodec&, BerWriter& w,
                 const TypeDescriptor& def, const Asn1Object* src) const override {
-        long v = static_cast<const EnumValue*>(src)->value();
+        const auto& ev = *static_cast<const EnumValue*>(src);
+        if (ev.is_unknown()) {
+            w.set_encode_failed(enum_unknown_encode_error(def.name, ev, "BER").c_str());
+            return;
+        }
+        long v = ev.value();
         auto bytes = detail::encode_integer_bytes(v);
         w.write_primitive(def.tag, std::span<const uint8_t>(bytes.data(), bytes.size()));
     }
+    /// @brief Read one TLV carrying \c def.tag and decode its ENUMERATED
+    ///        number (X.690 §8.4); store_decoded_enum classifies it.
     DecodeResult decode(const BerCodec&, BerReader& r,
                         const TypeDescriptor& def, Asn1Object* dest) const override {
         auto tlv = r.read_tlv();
@@ -856,15 +867,18 @@ struct EnumeratedBerHandler final : IBerTypeHandler {
             return decode_err(DecodeError(std::string("wrong tag for ") + def.name));
         auto v = BerTraits<Integer>::decode_value(tlv->value);
         if (!v) return decode_err(v.error());
-        static_cast<EnumValue*>(dest)->set(static_cast<long>(v->value()));
+        store_decoded_enum("BER", def, *static_cast<EnumValue*>(dest), static_cast<long>(v->value()));
         return decode_ok();
     }
+    /// @brief Decode the ENUMERATED number from TLV contents already
+    ///        unwrapped by the caller (X.690 §8.4); store_decoded_enum
+    ///        classifies it.
     DecodeResult decode_value(const BerCodec&, BerReader& content,
-                              const TypeDescriptor&, Asn1Object* dest) const override {
+                              const TypeDescriptor& def, Asn1Object* dest) const override {
         auto value = content.rest();
         auto v = BerTraits<Integer>::decode_value(value);
         if (!v) return decode_err(v.error());
-        static_cast<EnumValue*>(dest)->set(static_cast<long>(v->value()));
+        store_decoded_enum("BER", def, *static_cast<EnumValue*>(dest), static_cast<long>(v->value()));
         return decode_ok();
     }
 };
@@ -957,6 +971,11 @@ private:
 };
 
 struct SequenceBerHandler final : IBerTypeHandler {
+    /// @brief Encode a SEQUENCE/SET as one constructed TLV of its members
+    ///        (X.690 §8.9/§8.11). An absent OPTIONAL member, a DEFAULT member
+    ///        equal to its default, and a member holding a CHOICE alternative
+    ///        of a newer schema version (an unsupported extension, optional_member_encoded)
+    ///        are left out.
     void encode(const BerCodec& codec, BerWriter& w,
                 const TypeDescriptor& def, const Asn1Object* src) const override {
         const auto& spec = *def.sequence_spec;
@@ -964,7 +983,7 @@ struct SequenceBerHandler final : IBerTypeHandler {
             for (int i = 0; i < spec.count; ++i) {
                 const auto& mbr = spec.members[i];
                 if (!mbr.type_descriptor) continue;
-                if (mbr.optional && !mbr.optional_ops.is_present(src)) {
+                if (mbr.optional && !optional_member_encoded(mbr, src)) {
                     if (debug_flags() & DBG_BER_WRITE)
                         std::fprintf(stderr, "[BER-WRITE] %s.%s absent (optional)\n",
                                      def.name, mbr.name);
@@ -1197,11 +1216,19 @@ private:
 };
 
 struct ChoiceBerHandler final : IBerTypeHandler {
+    /// @brief Encode the selected alternative of a CHOICE (X.690 §8.13).
+    ///        An alternative of a newer schema version is an unsupported
+    ///        extension (X.680 §52.1) and fails the encode, as does no selection.
     void encode(const BerCodec& codec, BerWriter& w,
                 const TypeDescriptor& def, const Asn1Object* src) const override {
         const auto& spec = *def.choice_spec;
         const ChoiceInterface* ch = static_cast<const ChoiceInterface*>(src);
         int idx = ch->_present;
+        if (auto ext = ch->unknown_extension(); idx <= 0 && ext) {
+            // An unsupported extension (X.680 §52.1).
+            w.set_encode_failed(choice_unknown_encode_error(def.name, *ext, "BER").c_str());
+            return;
+        }
         if (idx <= 0 || idx > spec.count) {
             if (debug_flags() & DBG_BER_WRITE)
                 std::fprintf(stderr, "[BER-WRITE] %s CHOICE idx=%d out of range (count=%d)\n",
@@ -1365,10 +1392,11 @@ struct ChoiceBerHandler final : IBerTypeHandler {
         if (spec.ext_at >= 0) {
             if (debug_flags() & DBG_BER_CHOICE)
                 std::fprintf(stderr,
-                    "[CHOICE-EXT-SKIP] %s: unknown extension cls=%d num=%u — skipping\n",
+                    "[CHOICE-EXT-KEEP] %s: unknown extension cls=%d num=%u — kept\n",
                     def.name, (int)peek.cls, peek.number);
-            auto skipped = r.read_tlv();
-            if (!skipped) return decode_err(skipped.error());
+            auto unknown = r.read_tlv();
+            if (!unknown) return decode_err(unknown.error());
+            detail::UnknownContent::set_ber(*ch, unknown->tag, unknown->value);
             return decode_ok();
         }
         if (debug_flags() & DBG_BER_CHOICE) {

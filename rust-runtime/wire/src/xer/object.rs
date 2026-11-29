@@ -29,8 +29,11 @@ fn encode_bare(m: MemberRef, out: &mut String, depth: usize, opts: Option<&crate
         MemberRef::Choice(inner) => encode_choice_content(inner, out, depth, opts),
         MemberRef::SeqOf(inner) => encode_seqof_content(inner, out, depth, opts),
         MemberRef::Enumerated(slot, spec) => {
-            crate::ber::enumerated::xer_encode_enum(out, spec, slot.enum_get());
-            Ok(())
+            // An item of a newer schema version is an unsupported extension (X.680 §52.1).
+            if let Some(u) = slot.enum_unknown() {
+                return Err(crate::spec::enumerated::unknown_encode_error(spec, u, "XER"));
+            }
+            crate::ber::enumerated::xer_encode_enum(out, spec, slot.enum_get())
         }
     }
 }
@@ -143,7 +146,7 @@ pub fn encode_seq_content(obj: &dyn Asn1Seq, out: &mut String, depth: usize, opt
     let spec = obj.spec();
     let mut any = false;
     for (i, m) in spec.members.iter().enumerate() {
-        let member = obj.get_member(i);
+        let member = crate::spec::object::encoded_member(obj, i);
         if matches!(member, MemberRef::Absent) {
             continue;
         }
@@ -254,7 +257,7 @@ pub fn decode_seq_into(obj: &mut dyn Asn1Seq, r: &mut XerReader) -> Result<(), D
 /// further-nested recursion needs.
 pub fn encode_choice_content(obj: &dyn Asn1Choice, out: &mut String, depth: usize, opts: Option<&crate::containing::ContainedOptions>) -> Result<(), EncodeError> {
     let Some(i) = obj.active_index() else {
-        return Err(crate::spec::object::no_alternative_selected(obj.spec()));
+        return Err(crate::spec::object::no_alternative_selected(obj, "XER"));
     };
     let alt = &obj.spec().alternatives[i];
     let active = obj.get_active();

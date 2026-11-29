@@ -24,6 +24,12 @@ fn encode_bare(m: MemberRef, c: &Constraints, out: &mut String, opts: Option<&cr
         MemberRef::Choice(inner) => encode_choice_into(inner, out, opts),
         MemberRef::SeqOf(inner) => encode_seqof_into(inner, c, out, opts),
         MemberRef::Enumerated(slot, spec) => {
+            // An item of a newer schema version is an unsupported extension (X.680 §52.1);
+            // a number that is no item of a non-extensible type is a bare
+            // JSON number.
+            if let Some(u) = slot.enum_unknown() {
+                return Err(crate::spec::enumerated::unknown_encode_error(spec, u, "JER"));
+            }
             crate::jer::enumerated::jer_encode_enum(out, spec, slot.enum_get());
             Ok(())
         }
@@ -127,7 +133,7 @@ pub fn encode_seq_content(obj: &dyn Asn1Seq, out: &mut String, opts: Option<&cra
     let spec = obj.spec();
     let mut first = true;
     for (i, m) in spec.members.iter().enumerate() {
-        let member = obj.get_member(i);
+        let member = crate::spec::object::encoded_member(obj, i);
         if matches!(member, MemberRef::Absent) {
             continue;
         }
@@ -222,7 +228,7 @@ pub fn decode_seq_into(obj: &mut dyn Asn1Seq, r: &mut Reader) -> Result<(), Deco
 /// other JER value (X.697 §11).
 pub fn encode_choice_into(obj: &dyn Asn1Choice, out: &mut String, opts: Option<&crate::containing::ContainedOptions>) -> Result<(), EncodeError> {
     let Some(i) = obj.active_index() else {
-        return Err(crate::spec::object::no_alternative_selected(obj.spec()));
+        return Err(crate::spec::object::no_alternative_selected(obj, "JER"));
     };
     let alt = &obj.spec().alternatives[i];
     out.push_str("{\"");

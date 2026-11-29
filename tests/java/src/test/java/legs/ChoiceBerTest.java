@@ -137,13 +137,13 @@ class ChoiceBerTest {
 
     /** An extensible CHOICE keeps an alternative it does not know and replays it (X.680 §6). */
     @Test
-    void unknownExtensionAlternativeIsKeptAndReplayed() throws DecodeException {
+    void unknownExtensionAlternativeIsKeptReadOnly() throws DecodeException {
         ExtRoot r = new ExtRoot();
         BerObject.decode(r, hex("0101FF"));
         assertEquals(-1, r.activeIndex());
         assertEquals(Tag.universal(1, false), r.unknownExtension().tag());
         assertArrayEquals(hex("FF"), r.unknownExtension().bytes());
-        assertArrayEquals(hex("0101FF"), BerObject.encode(r));
+        assertThrows(EncodeException.class, () -> BerObject.encode(r));
     }
 
     @Test
@@ -158,16 +158,21 @@ class ChoiceBerTest {
     }
 
     @Test
-    void anUnselectedValueIsAnEncodeError() {
+    void anUnselectedValueIsAnEncodeError() throws DecodeException {
+        // An alternative of a newer schema version is created by the decoders only.
+        assertThrows(UnsupportedOperationException.class,
+                () -> Asn1Choice.UnknownExtension.ber(Tag.universal(1, false), hex("FF")));
         ExtRoot r = new ExtRoot();
-        r.setUnknownExtension(new Asn1Choice.UnknownExtension(Tag.universal(1, false), hex("FF")));
+        BerObject.decode(r, hex("0101FF"));
+        Asn1Choice.UnknownExtension ext = r.unknownExtension();
+        assertEquals(Asn1Choice.UnknownExtension.Origin.BER, ext.origin());
+        assertThrows(EncodeException.class, () -> BerObject.encode(r));
         r.select(0);
         assertEquals(0, r.activeIndex());
         assertNull(r.unknownExtension());
-        assertThrows(IllegalStateException.class,
-                () -> new Plain().setUnknownExtension(new Asn1Choice.UnknownExtension(Tag.universal(1, false), hex("FF"))));
+        assertThrows(IllegalStateException.class, () -> new Plain().setUnknownExtension(ext));
         Ext e = new Ext();
-        e.setUnknownExtension(new Asn1Choice.UnknownExtension(Tag.universal(1, false), hex("FF")));
+        e.setUnknownExtension(ext);
         e.a(new Asn1Integer(1));
         assertArrayEquals(hex("020101"), BerObject.encode(e));
         assertThrows(EncodeException.class, () -> BerObject.encode(new Unselected()));
