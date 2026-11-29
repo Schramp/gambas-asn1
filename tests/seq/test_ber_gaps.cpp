@@ -4,7 +4,7 @@
 //   - Untagged CHOICE alternative decode (no context-tag peel)
 //   - CHOICE extension-skip (unknown tag, ext_at >= 0)
 //   - ENUMERATED XER unknown-value decode reject
-//   - ENUMERATED XER non-name integer fallback encode
+//   - ENUMERATED XER encode of a number that is no item fails (X.693 §9.3)
 //   - SEQUENCE OF XER empty-element encode
 #include <cstdio>
 #include <vector>
@@ -197,13 +197,15 @@ static void test_xer_gaps() {
         check("ENUMERATED XER decodes", ok && he2.kind == SimpleEnum::beta);
     }
 
-    // ENUMERATED XER encode with value not in name table → integer fallback (line 454).
+    // ENUMERATED XER encode with a value not in the name table: BASIC-XER
+    // names an item (X.693 §9.3), so the encode fails.
     {
         HasEnum he{};
-        *reinterpret_cast<long*>(&he.kind) = 99L;
-        auto xer = xer_enc(HasEnum::asn_DEF, &he);
-        check("ENUMERATED XER out-of-range → integer fallback",
-              xer.find(">99<") != std::string::npos);
+        he.kind.set(99);
+        std::ostringstream o;
+        XerEncodeStream s{o};
+        XerCodec::instance().encode(s, HasEnum::asn_DEF, &he);
+        check("ENUMERATED XER out-of-range → encode fails", s.encode_failed());
     }
 
     // ENUMERATED XER decode with unknown value name → must fail.

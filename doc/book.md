@@ -349,30 +349,41 @@ part of the item, and the C++ value records which (`unknown_kind()`):
 | Codec | Carries | Kept as | `value()` |
 |---|---|---|---|
 | BER | the number | `Unknown::Value` | the number |
+| JER | a bare number (`10`) | `Unknown::Value` | the number |
 | PER | the extension ordinal (X.691 §14) | `Unknown::Ordinal` | the ordinal |
-| XER, JER | the identifier | `Unknown::Identifier` | 0 (the name is not kept) |
+| XER, JER | the item's name (`<magenta/>`, `"magenta"`) | `Unknown::Identifier` | 0 (the name is not kept) |
 
-`is_unknown()` is true for all three, and `v == E::item` is false for every
+`is_unknown()` is true for all of them, and `v == E::item` is false for every
 item, so test `is_unknown()` before treating `value()` as an item. Assigning
 an item (`v = E::item`, `set()`) clears the state. Validation does not count
 an unknown item as a violation.
 
-The unknown item re-encodes unchanged in the codec it came from: the number in
-BER, the ordinal in PER. JER also writes an unknown BER number back as a bare
-JSON number and reads one back, as it does for any value outside the items.
-Any other codec fails the encode (`encode_failed()`), with a reason
+Such an item is **read-only**. The decoders keep and flag it; no encoder
+writes it, not even the codec it came from, and the application has no API
+to set one. Passing newer-schema content on through an application built
+from an older schema is not supported: rebuild the application from the
+newer schema. Every encode of it fails (`encode_failed()`), with a reason
 traced under `ASN1CPP_DEBUG` (`0x08` PER, `0x10` BER, `0x04` XER/JER):
 
 ```
-ENUMERATED ColorV1: value 10 of a newer schema version has no PER encoding
-ENUMERATED ColorV1: extension item #2 of a newer schema version has no BER encoding
+ENUMERATED ColorV1: value 10 of a newer schema version has no BER encoding
+ENUMERATED ColorV1: extension item #2 of a newer schema version has no PER encoding
 ENUMERATED ColorV1: an unknown identifier of a newer schema version has no XER encoding
 ```
 
+For example, a sender built from `ColorV2 ::= ENUMERATED { red, green, ...,
+cyan, magenta(10), yellow }` sends the BER list `{red, cyan, magenta,
+yellow}`. A receiver built from the same schema converts it to JER as
+`["red","cyan","magenta","yellow"]`. A receiver built from `ColorV1 ::=
+ENUMERATED { red, green, ..., cyan }` decodes it, with the last two items
+held as `Unknown::Value` 10 and 11, and fails the JER (or BER) encode.
+
 A non-extensible ENUMERATED is unchanged: BER and JER store a number outside
 the items as it is (validation counts it), and XER and JER reject an unknown
-identifier. A PER encode of a value that is no item now fails with
-`ENUMERATED <name>: value <n> is not one of its items`.
+identifier. Encoding such a number: BER writes it, JER writes it as a bare
+number, PER fails with `ENUMERATED <name>: value <n> is not one of its
+items`, and XER fails with the same message (BASIC-XER names an item, X.693
+§9.3; asn1c fails it too), standalone and inside a SEQUENCE OF.
 
 **Rust.** A generated extensible enum has one more variant,
 `Unknown(asn1cpp_wire::spec::enumerated::EnumUnknown)`, with `EnumUnknown`
@@ -885,7 +896,7 @@ When a decoder encounters an extension member whose index exceeds the number of 
 alternatives in its schema (schema version skew), it skips the open-type payload by
 reading and discarding its length-prefixed bytes. This preserves forward compatibility:
 an older receiver can always decode a newer sender's message as long as the root members
-are unchanged. An unknown CHOICE alternative is kept instead, so it can be encoded again
+are unchanged. An unknown CHOICE alternative is kept instead, for inspection only
 (see "A CHOICE with no alternative to encode"). After decoding,
 `PerDecodeStream::skipped_extensions()` returns the number of open-type fields that were
 skipped or kept; a nonzero value indicates the stream contained a
@@ -1466,14 +1477,18 @@ Causes of a per-record error:
   no alternative selected`. An extensible C++ CHOICE that decoded an
   alternative of a newer schema version selects nothing and keeps it
   (`unknown_extension()`, X.680 §52.1): BER keeps the TLV (tag and contents
-  octets), PER the extension index and open-type octets (X.691 §23). It
-  re-encodes unchanged in the codec it came from, so a relay passes it on;
-  copies and moves carry it, and selecting an alternative drops it. It is
-  held in the CHOICE's own alternative storage as a `std::string`, so an
-  extensible CHOICE's storage is at least `sizeof(std::string)`; an
-  alternative of up to 15 octets needs no allocation. Any
-  other codec fails the encode, e.g.
-  `CHOICE MsgV1: extension alternative of a newer schema version, read from PER, has no BER encoding`.
+  octets), PER the extension index and open-type octets (X.691 §23), for
+  the application to inspect or log. Copies and moves carry it, and
+  selecting an alternative drops it. It is held in the CHOICE's own
+  alternative storage as a `std::string`, so an extensible CHOICE's storage
+  is at least `sizeof(std::string)`; an alternative of up to 15 octets needs
+  no allocation. Like an unknown ENUMERATED item it is read-only (see "Items
+  of a newer schema version"): no encoder writes it and there is no API to
+  set one. Where the CHOICE is an OPTIONAL or DEFAULT member or a SEQUENCE
+  extension addition, every encoder leaves that member out without an error.
+  Anywhere else (a mandatory member, a SEQUENCE OF element, the top-level
+  value) the encode fails, e.g.
+  `CHOICE MsgV1: extension alternative of a newer schema version, read from BER, has no BER encoding`.
   A Rust extensible CHOICE keeps such an alternative the same way, in its
   `UnknownExtension(asn1cpp_wire::spec::choice::UnknownExtension)` variant
   (`origin`, `tag`, `index`, `bytes`; `extract_unknown_extension()`), and
@@ -3369,8 +3384,8 @@ ENUMERATED is its item's index in the value-sorted table (X.691 §14): the root
 index in the table's `rootBits`, and with an extension marker a bit first and
 an extension item's index as a normally small number. A value that is no item
 fails the encode, and a root index past the root items the decode; an
-extension index past the known items is kept as an unknown item (see "Items
-of a newer schema version").
+extension index past the known items is kept as an unknown item, which no
+encoder writes (see "Items of a newer schema version").
 OCTET STRING and BIT STRING are a length determinant under their SIZE, with
 the extension bit of an extensible SIZE, then the octets or bits (X.691 §16,
 §17). A NamedBitList BIT STRING drops its trailing 0 bits down to the SIZE's

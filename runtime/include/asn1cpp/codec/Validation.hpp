@@ -17,6 +17,7 @@
 // assert that intentionally-invalid encodes triggered validate-fail without
 // scraping stderr.
 
+#include "UnknownContent.hpp"
 #include <string>
 #include <vector>
 #include <cstdint>
@@ -245,7 +246,7 @@ inline void store_decoded_enum(const char* codec_tag, const TypeDescriptor& def,
     if (def.enum_spec->validate(v) == 0) {
         ev.set(v);
     } else if (def.enum_spec->extensible) {
-        ev.set_unknown_value(v);
+        detail::UnknownContent::set_value(ev, v);
     } else {
         ev.set(v);
 #if defined(ASN1CPP_VALIDATE) && defined(ASN1CPP_VALIDATE_ON_DECODE)
