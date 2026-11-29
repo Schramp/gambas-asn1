@@ -209,7 +209,8 @@ pub trait Asn1Choice {
     /// Keeps an alternative of a newer schema version, selecting nothing
     /// (X.680 §52.1; read from BER or PER, see
     /// `spec::choice::UnknownExtension`). A no-op for a non-extensible
-    /// CHOICE.
+    /// CHOICE. Called by the decoders only: an `UnknownExtension` has no
+    /// public constructor, so applications cannot set one.
     fn construct_unknown_extension(&mut self, ext: crate::spec::choice::UnknownExtension);
     /// The unknown alternative held, if any.
     fn extract_unknown_extension(&self) -> Option<&crate::spec::choice::UnknownExtension>;
@@ -356,10 +357,32 @@ pub trait Asn1Pdu: AsMemberRef + Default {
     const PDU_CONSTRAINTS: &'static crate::constraints::Constraints = &crate::constraints::UNCONSTRAINED;
 }
 
-/// @brief Encode error for a CHOICE with no known alternative that `codec`
-///        can write: nothing selected, or an alternative of a newer schema
-///        version (`Asn1Choice::extract_unknown_extension`) read from
-///        another codec. Shared by every codec's CHOICE walker.
+/// @brief Member `i` of `obj` as every encoder sees it: `MemberRef::Absent`
+///        also for an OPTIONAL, DEFAULT or extension-addition member holding
+///        a CHOICE alternative of a newer schema version. Such an
+///        alternative is read-only (X.680 §52.1), so encoders leave the
+///        member out; where the CHOICE is mandatory its own encoder fails.
+/// @param obj  The SEQUENCE/SET.
+/// @param i    Member index.
+pub(crate) fn encoded_member(obj: &dyn Asn1Seq, i: usize) -> MemberRef<'_> {
+    let member = obj.get_member(i);
+    let spec = obj.spec();
+    let m = &spec.members[i];
+    let omittable = m.optional || m.has_default || (spec.ext_at >= 0 && i >= spec.ext_at as usize);
+    if omittable {
+        if let MemberRef::Choice(c) = &member {
+            if c.extract_unknown_extension().is_some() {
+                return MemberRef::Absent;
+            }
+        }
+    }
+    member
+}
+
+/// @brief Encode error for a CHOICE with no known alternative to write:
+///        nothing selected, or an alternative of a newer schema version
+///        (`Asn1Choice::extract_unknown_extension`), which is read-only.
+///        Shared by every codec's CHOICE walker.
 /// @param obj    The CHOICE.
 /// @param codec  The encoding codec's name ("BER", "PER", "XER", "JER").
 pub(crate) fn no_alternative_selected(obj: &dyn Asn1Choice, codec: &str) -> crate::encode_error::EncodeError {

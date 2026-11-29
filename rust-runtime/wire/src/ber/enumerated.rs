@@ -39,24 +39,22 @@ pub fn read_enumerated_tagged_into(slot: &mut dyn crate::spec::object::EnumSlot,
     }
 }
 
-/// BASIC-XER form for ENUMERATED (X.693 §19 — same
-/// EmptyElementBoolean-style nested self-closing tag BOOLEAN uses,
-/// `xer::boolean`) — mirrors `EnumeratedXerHandler`'s
-/// member-embedded encoding (`runtime/src/XerCodec.cpp`): the tag name is
-/// the ASN.1 enumeration identifier itself, not a Rust-cased variant name.
-/// Falls back to the raw integer (matching the C++ handler's own
-/// `else os << v;` branch) if `value` isn't in `entries` — defensive, not
-/// reachable for a value that actually came from the enum's own valid
-/// range.
-pub fn xer_encode_enum(out: &mut String, spec: &EnumSpec, value: i64) {
-    match spec.entries.iter().find(|e| e.value == value) {
-        Some(e) => {
-            out.push('<');
-            out.push_str(e.name);
-            out.push_str("/>");
-        }
-        None => out.push_str(&value.to_string()),
-    }
+/// @brief BASIC-XER form for ENUMERATED: the item's identifier as an empty
+///        element (X.693 §9.3; same nested self-closing tag shape BOOLEAN
+///        uses, `xer::boolean`), mirroring `EnumeratedXerHandler`
+///        (`runtime/src/XerCodec.cpp`). The tag name is the ASN.1 identifier
+///        itself, not a Rust-cased variant name.
+/// @return `Err` for a value that is no item: XER names items only, so a
+///         number outside them has no XER form (asn1c fails it too).
+pub fn xer_encode_enum(out: &mut String, spec: &EnumSpec, value: i64) -> Result<(), crate::encode_error::EncodeError> {
+    let Some(e) = spec.entries.iter().find(|e| e.value == value) else {
+        return Err(crate::encode_error::EncodeError::new(format!(
+            "ENUMERATED {}: value {value} is not one of its items", spec.name)));
+    };
+    out.push('<');
+    out.push_str(e.name);
+    out.push_str("/>");
+    Ok(())
 }
 
 /// @brief Decode counterpart of `xer_encode_enum`: one self-closing
@@ -71,7 +69,7 @@ pub fn xer_decode_enum_into(slot: &mut dyn crate::spec::object::EnumSlot, r: &mu
         return Err(DecodeError::new("XER ENUMERATED: expected self-closing enum value tag".to_string(), 0));
     }
     let Some(raw) = spec.entries.iter().find(|e| e.name == ti.name).map(|e| e.value) else {
-        if spec.extensible && slot.enum_set_unknown(EnumUnknown::Identifier) {
+        if spec.extensible && slot.enum_set_unknown(EnumUnknown::of_identifier()) {
             return Ok(());
         }
         return Err(DecodeError::new(format!("XER ENUMERATED: unknown enum value: {}", ti.name), 0));
@@ -157,14 +155,21 @@ mod tests {
     #[test]
     fn xer_encodes_value_name() {
         let mut out = String::new();
-        xer_encode_enum(&mut out, &ENTRIES, 2);
+        xer_encode_enum(&mut out, &ENTRIES, 2).unwrap();
         assert_eq!(out, "<aaaFailed/>");
+    }
+
+    #[test]
+    fn xer_value_that_is_no_item_fails_encode() {
+        let mut out = String::new();
+        let err = xer_encode_enum(&mut out, &ENTRIES, 9).unwrap_err();
+        assert_eq!(err.message, "ENUMERATED TestEnum: value 9 is not one of its items");
     }
 
     #[test]
     fn xer_round_trips() {
         let mut out = String::new();
-        xer_encode_enum(&mut out, &ENTRIES, 1);
+        xer_encode_enum(&mut out, &ENTRIES, 1).unwrap();
         let mut r = XerReader::new(&out);
         assert_eq!(xer_decode(&mut r, &ENTRIES).unwrap(), 1);
     }

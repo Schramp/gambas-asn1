@@ -9,7 +9,7 @@
 use crate::ber::enumerated::{read_enumerated_tagged_into, write_enumerated_tagged, ENUMERATED_TAG};
 use crate::ber::reader::{DecodeError, Reader};
 use crate::ber::tag::Tag;
-use crate::ber::writer::{write_explicit, write_primitive, write_tagged};
+use crate::ber::writer::{write_explicit, write_tagged};
 use crate::containing::ContainedOptions;
 use crate::encode_error::EncodeError;
 use crate::spec::choice::BerTagging;
@@ -71,11 +71,9 @@ pub(crate) fn encode_member_ref(m: MemberRef, framing: BerTagging, out: &mut Vec
             }
         }
         MemberRef::Enumerated(slot, spec) => {
-            // An unknown item encodes only as the number BER carried.
+            // An item of a newer schema version is read-only (X.680 §52.1).
             if let Some(u) = slot.enum_unknown() {
-                if !matches!(u, crate::spec::enumerated::EnumUnknown::Value(_)) {
-                    return Err(crate::spec::enumerated::unknown_encode_error(spec, u, "BER"));
-                }
+                return Err(crate::spec::enumerated::unknown_encode_error(spec, u, "BER"));
             }
             let v = slot.enum_get();
             match framing {
@@ -224,7 +222,7 @@ pub fn encode_seq_content(obj: &dyn Asn1Seq, out: &mut Vec<u8>, opts: Option<&Co
         if obj.is_default_equal(i) {
             continue;
         }
-        let member = obj.get_member(i);
+        let member = crate::spec::object::encoded_member(obj, i);
         let present = !matches!(member, MemberRef::Absent);
         encode_member_ref(member, m.ber, out, opts)?;
         if present {
@@ -394,14 +392,6 @@ fn encode_choice_dispatch(obj: &dyn Asn1Choice, out: &mut Vec<u8>, opts: Option<
         encode_member_ref(obj.get_active(), alt.ber, out, opts)?;
         crate::validate::check_value(obj.get_active(), alt.constraints, alt.name, "encode");
         return Ok(());
-    }
-    // An alternative of a newer schema version goes back as the TLV it
-    // arrived in (X.680 §52.1 relaying).
-    if let Some(ext) = obj.extract_unknown_extension() {
-        if ext.origin == crate::spec::choice::UnknownOrigin::Ber {
-            write_primitive(out, ext.tag, &ext.bytes);
-            return Ok(());
-        }
     }
     Err(crate::spec::object::no_alternative_selected(obj, "BER"))
 }
@@ -1110,25 +1100,23 @@ mod tests {
         }
     }
 
+    // X.680 §52.1: an alternative of a newer schema version is read-only,
+    // so every codec fails its encode, the one it was read from included.
     #[test]
     fn choice_without_known_alternative_fails_encode_without_panicking() {
-        let v = Ext::UnknownExtension(crate::spec::choice::UnknownExtension::ber(Tag::context(5, false), vec![0x01]));
-        // BER replays the captured TLV (X.690 §8.1).
-        assert_eq!(encode_choice(&v).unwrap(), vec![0x85, 0x01, 0x01]);
-        let msg = |codec: &str| format!("CHOICE Ext: extension alternative of a newer schema version, read from BER, has no {codec} encoding");
-        assert_eq!(crate::xer::object::encode_choice(&v).unwrap_err().message, msg("XER"));
-        let mut json = String::new();
-        assert_eq!(crate::jer::object::encode_choice_into(&v, &mut json, None).unwrap_err().message, msg("JER"));
-        let mut w = crate::per::writer::Writer::new();
-        assert_eq!(crate::per::object::encode_choice_content(&v, &mut w, None).unwrap_err().message, msg("PER"));
-        // A PER alternative goes back as extension bit, index, open type
-        // (X.691 §23.8) and has no BER form.
-        let p = Ext::UnknownExtension(crate::spec::choice::UnknownExtension::per(2, vec![0xAB]));
-        let mut w = crate::per::writer::Writer::new();
-        crate::per::object::encode_choice_content(&p, &mut w, None).unwrap();
-        assert_eq!(w.into_bytes(), vec![0x82, 0x01, 0xAB]);
-        assert_eq!(encode_choice(&p).unwrap_err().message,
-                   "CHOICE Ext: extension alternative of a newer schema version, read from PER, has no BER encoding");
+        for (v, origin) in [
+            (Ext::UnknownExtension(crate::spec::choice::UnknownExtension::ber(Tag::context(5, false), vec![0x01])), "BER"),
+            (Ext::UnknownExtension(crate::spec::choice::UnknownExtension::per(2, vec![0xAB])), "PER"),
+        ] {
+            let msg = |codec: &str| format!(
+                "CHOICE Ext: extension alternative of a newer schema version, read from {origin}, has no {codec} encoding");
+            assert_eq!(encode_choice(&v).unwrap_err().message, msg("BER"));
+            assert_eq!(crate::xer::object::encode_choice(&v).unwrap_err().message, msg("XER"));
+            let mut json = String::new();
+            assert_eq!(crate::jer::object::encode_choice_into(&v, &mut json, None).unwrap_err().message, msg("JER"));
+            let mut w = crate::per::writer::Writer::new();
+            assert_eq!(crate::per::object::encode_choice_content(&v, &mut w, None).unwrap_err().message, msg("PER"));
+        }
     }
 
     /// `Rec ::= CHOICE { a [0] INTEGER, c [2] Rec }` — self-referential

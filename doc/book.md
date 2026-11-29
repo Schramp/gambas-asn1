@@ -386,11 +386,13 @@ items`, and XER fails with the same message (BASIC-XER names an item, X.693
 §9.3; asn1c fails it too), standalone and inside a SEQUENCE OF.
 
 **Rust.** A generated extensible enum has one more variant,
-`Unknown(asn1cpp_wire::spec::enumerated::EnumUnknown)`, with `EnumUnknown`
-being `Value(i64)`, `Ordinal(i64)` or `Identifier`. The codecs keep and
-re-encode it as C++ does and fail other encodes with the same messages
-(`Err(EncodeError)`). No item can be named `Unknown`: ASN.1 identifiers begin
-with a lowercase letter (X.680 §12.3). Because of that tuple variant, an
+`Unknown(asn1cpp_wire::spec::enumerated::EnumUnknown)`. `EnumUnknown` is
+opaque: `kind()` is `EnumUnknownKind::Value`, `Ordinal` or `Identifier` and
+`raw()` the number, ordinal or 0. It has no public constructor, so only the
+decoders create one; every encode of it fails with the same messages as C++
+(`Err(EncodeError)`), and XER also fails a number that is no item. No item
+can be named `Unknown`: ASN.1 identifiers begin with a lowercase letter
+(X.680 §12.3). Because of that tuple variant, an
 extensible enum has no `#[repr(i64)]` and cannot be cast with `as i64`; read
 its number with `EnumSlot::enum_get()`. A `match` on it needs an `Unknown(_)`
 arm. A non-extensible enum is unchanged and rejects a number or identifier it
@@ -1491,8 +1493,10 @@ Causes of a per-record error:
   `CHOICE MsgV1: extension alternative of a newer schema version, read from BER, has no BER encoding`.
   A Rust extensible CHOICE keeps such an alternative the same way, in its
   `UnknownExtension(asn1cpp_wire::spec::choice::UnknownExtension)` variant
-  (`origin`, `tag`, `index`, `bytes`; `extract_unknown_extension()`), and
-  fails the other codecs with the same message.
+  (read with `extract_unknown_extension()`; getters `origin()`, `tag()`,
+  `index()`, `bytes()`, no public constructor). Its encoders follow the same
+  rule: the member is left out where it is OPTIONAL, DEFAULT or an extension
+  addition, and any other encode fails with the same message.
 - **A PER constraint violation** — a character string outside its SIZE or
   permitted alphabet cannot be represented in PER, so PER encode fails
   (`string length violates SIZE constraint`, `character not in FROM alphabet`, ...).

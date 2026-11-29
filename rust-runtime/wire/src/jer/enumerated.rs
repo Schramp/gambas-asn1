@@ -53,7 +53,7 @@ pub fn jer_decode_enum_into(slot: &mut dyn crate::spec::object::EnumSlot, r: &mu
         match spec.entries.iter().find(|e| e.name == name) {
             Some(e) => e.value,
             None if spec.extensible
-                && slot.enum_set_unknown(crate::spec::enumerated::EnumUnknown::Identifier) => return Ok(()),
+                && slot.enum_set_unknown(crate::spec::enumerated::EnumUnknown::of_identifier()) => return Ok(()),
             None => return Err(DecodeError::new(format!("JER: unknown enum value: {name}"), r.pos())),
         }
     } else {
