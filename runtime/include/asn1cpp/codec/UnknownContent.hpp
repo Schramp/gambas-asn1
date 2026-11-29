@@ -1,8 +1,9 @@
 #pragma once
 // Decoder-internal access to content of a newer schema version.
 //
-// An unknown ENUMERATED item or CHOICE alternative (X.680 §52.1) is
-// read-only for applications: EnumValue and ChoiceInterface keep its
+// An unknown ENUMERATED item or CHOICE alternative (X.680 §52.1) is an
+// unsupported extension, kept as read for inspection only: applications
+// cannot set one. EnumValue and ChoiceInterface keep its
 // setters private and grant this struct alone access to them. Only the
 // runtime's decoders include this header; it is not part of the API.
 

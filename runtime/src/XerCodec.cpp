@@ -624,7 +624,7 @@ static bool set_enum_identifier(const EnumSpec& spec, EnumValue& ev, std::string
 /// @brief The identifier XER writes for ENUMERATED value \p ev of \p def
 ///        (X.693 §9.3: an ENUMERATED value is named by its item), or null
 ///        with the encode failed: an unknown item of a newer schema version
-///        is read-only (X.680 §52.1), and a number that is no item has no
+///        is an unsupported extension (X.680 §52.1), and a number that is no item has no
 ///        XER form.
 /// @param s    Stream to mark failed.
 /// @param def  The ENUMERATED type.

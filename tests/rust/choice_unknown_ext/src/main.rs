@@ -2,7 +2,7 @@
 // (per_choice_unknown_ext_test.asn1, X.691 §23.8); mirrors
 // tests/seq/test_choice_unknown_ext.cpp. A MsgV2 extension alternative
 // decodes as MsgV1 into its UnknownExtension variant (extension index and
-// open-type contents kept, read-only); a root alternative encodes
+// open-type contents kept for inspection only); a root alternative encodes
 // identically in both versions.
 #![allow(non_snake_case)]
 
@@ -30,7 +30,7 @@ fn main() {
         check("the unknown alternative is kept as UnknownExtension",
               matches!(v, V1::UnknownExtension(..)) && v.extract_unknown_extension().is_some(),
               &mut failures);
-        // The kept alternative is read-only (X.680 §52.1): every encode of
+        // The kept alternative is an unsupported extension (X.680 §52.1): every encode of
         // it fails the record instead of panicking or writing nothing.
         check("PER encode of the unknown alternative is an error",
               asn1cpp_wire::per::object::encode_pdu(v).is_err(), &mut failures);

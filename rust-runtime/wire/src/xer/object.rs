@@ -29,7 +29,7 @@ fn encode_bare(m: MemberRef, out: &mut String, depth: usize, opts: Option<&crate
         MemberRef::Choice(inner) => encode_choice_content(inner, out, depth, opts),
         MemberRef::SeqOf(inner) => encode_seqof_content(inner, out, depth, opts),
         MemberRef::Enumerated(slot, spec) => {
-            // An item of a newer schema version is read-only (X.680 §52.1).
+            // An item of a newer schema version is an unsupported extension (X.680 §52.1).
             if let Some(u) = slot.enum_unknown() {
                 return Err(crate::spec::enumerated::unknown_encode_error(spec, u, "XER"));
             }

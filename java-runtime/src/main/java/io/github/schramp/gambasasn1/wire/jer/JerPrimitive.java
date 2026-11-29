@@ -107,7 +107,7 @@ public final class JerPrimitive {
     /**
      * An ENUMERATED value as its identifier; a number that is no item of a
      * non-extensible type as its number (X.697 §22). An item of a newer
-     * schema version is read-only (X.680 §52.1) and fails the encode.
+     * schema version is an unsupported extension (X.680 §52.1) and fails the encode.
      */
     public static void encodeEnumerated(EnumSlot slot, EnumSpec spec, JerWriter w) {
         EnumUnknown u = slot.enumUnknown();

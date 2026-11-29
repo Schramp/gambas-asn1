@@ -2037,8 +2037,8 @@ void RustBackend::emit_choice_declaration(const ChoiceSpec& spec, std::ostream& 
     // alternative declared after `...` in *this* schema version is already
     // a normal AlternativeSpec row above — this variant covers only
     // genuinely-unknown-to-us content, captured as a raw TLV (tag + value
-    // bytes, or PER extension index + open type) for inspection; it is
-    // read-only, no encoder writes it. See
+    // bytes, or PER extension index + open type) for inspection only (an unsupported
+    // extension: no encoder writes it). See
     // rust-runtime/wire/src/spec/choice.rs's UnknownExtension for the
     // runtime side.
     if (spec.ext_at >= 0) {

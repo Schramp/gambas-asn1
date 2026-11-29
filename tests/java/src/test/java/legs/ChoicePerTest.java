@@ -58,7 +58,7 @@ class ChoicePerTest {
     /**
      * X.691 §23.8: an earlier version keeps an extension alternative it does
      * not know (asn1c's Ext {@code b TRUE}) as its extension index and
-     * open-type contents, read-only: no encoder writes it (X.680 §52.1).
+     * open-type contents, for inspection only: no encoder writes it (X.680 §52.1).
      */
     @Test
     void earlierVersionKeepsUnknownAlternative() throws DecodeException {

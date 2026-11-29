@@ -360,7 +360,7 @@ pub trait Asn1Pdu: AsMemberRef + Default {
 /// @brief Member `i` of `obj` as every encoder sees it: `MemberRef::Absent`
 ///        also for an OPTIONAL, DEFAULT or extension-addition member holding
 ///        a CHOICE alternative of a newer schema version. Such an
-///        alternative is read-only (X.680 §52.1), so encoders leave the
+///        alternative is an unsupported extension (X.680 §52.1), so encoders leave the
 ///        member out; where the CHOICE is mandatory its own encoder fails.
 /// @param obj  The SEQUENCE/SET.
 /// @param i    Member index.
@@ -381,7 +381,7 @@ pub(crate) fn encoded_member(obj: &dyn Asn1Seq, i: usize) -> MemberRef<'_> {
 
 /// @brief Encode error for a CHOICE with no known alternative to write:
 ///        nothing selected, or an alternative of a newer schema version
-///        (`Asn1Choice::extract_unknown_extension`), which is read-only.
+///        (`Asn1Choice::extract_unknown_extension`), an unsupported extension.
 ///        Shared by every codec's CHOICE walker.
 /// @param obj    The CHOICE.
 /// @param codec  The encoding codec's name ("BER", "PER", "XER", "JER").

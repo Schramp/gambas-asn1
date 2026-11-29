@@ -2,8 +2,8 @@
 // Schema: tests/asn1/choice_unknown_test.asn1
 //   MsgV1 ::= CHOICE { a INTEGER, b BOOLEAN, ... }
 //   MsgV2 ::= CHOICE { a INTEGER, b BOOLEAN, ..., c IA5String, d SEQUENCE {...} }
-// A version-2 alternative decoded with the version-1 type is kept for
-// inspection and is read-only: no encoder writes it. In an OPTIONAL member or
+// A version-2 alternative decoded with the version-1 type is an
+// unsupported extension, kept for inspection only: no encoder writes it. In an OPTIONAL member or
 // an extension addition the encoder leaves the member out; anywhere else
 // (mandatory member, SEQUENCE OF element, top level) the encode fails.
 #include <cstdio>
@@ -87,7 +87,7 @@ static void test_ber() {
           && m1.unknown_extension()->origin == ChoiceUnknownExtension::Origin::Ber);
     bool failed = false;
     ber_enc(MsgV1::asn_DEF, &m1, &failed);
-    check("  ...BER encode fails (read-only)", failed);
+    check("  ...BER encode fails (unsupported extension)", failed);
     per_enc(MsgV1::asn_DEF, &m1, &failed);
     check("  ...PER encode fails", failed);
     check("  ...XER encode fails", xer_fails(MsgV1::asn_DEF, &m1));
@@ -111,7 +111,7 @@ static void test_per() {
           && m1.unknown_extension()->index == 1);
     bool failed = false;
     per_enc(MsgV1::asn_DEF, &m1, &failed);
-    check("  ...PER encode fails (read-only)", failed);
+    check("  ...PER encode fails (unsupported extension)", failed);
     ber_enc(MsgV1::asn_DEF, &m1, &failed);
     check("  ...BER encode fails", failed);
     MsgV1 known;

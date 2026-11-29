@@ -844,7 +844,7 @@ struct AnyBerHandler final : IBerTypeHandler {
 struct EnumeratedBerHandler final : IBerTypeHandler {
     constexpr EnumeratedBerHandler() : IBerTypeHandler(BerForm::Primitive) {}
     /// @brief Encode an ENUMERATED as its number (X.690 §8.4). An unknown
-    ///        item of a newer schema version is read-only (X.680 §52.1) and
+    ///        item of a newer schema version is an unsupported extension (X.680 §52.1) and
     ///        fails the encode.
     void encode(const BerCodec&, BerWriter& w,
                 const TypeDescriptor& def, const Asn1Object* src) const override {
@@ -974,7 +974,7 @@ struct SequenceBerHandler final : IBerTypeHandler {
     /// @brief Encode a SEQUENCE/SET as one constructed TLV of its members
     ///        (X.690 §8.9/§8.11). An absent OPTIONAL member, a DEFAULT member
     ///        equal to its default, and a member holding a CHOICE alternative
-    ///        of a newer schema version (read-only, optional_member_encoded)
+    ///        of a newer schema version (an unsupported extension, optional_member_encoded)
     ///        are left out.
     void encode(const BerCodec& codec, BerWriter& w,
                 const TypeDescriptor& def, const Asn1Object* src) const override {
@@ -1217,15 +1217,15 @@ private:
 
 struct ChoiceBerHandler final : IBerTypeHandler {
     /// @brief Encode the selected alternative of a CHOICE (X.690 §8.13).
-    ///        An alternative of a newer schema version is read-only
-    ///        (X.680 §52.1) and fails the encode, as does no selection.
+    ///        An alternative of a newer schema version is an unsupported
+    ///        extension (X.680 §52.1) and fails the encode, as does no selection.
     void encode(const BerCodec& codec, BerWriter& w,
                 const TypeDescriptor& def, const Asn1Object* src) const override {
         const auto& spec = *def.choice_spec;
         const ChoiceInterface* ch = static_cast<const ChoiceInterface*>(src);
         int idx = ch->_present;
         if (auto ext = ch->unknown_extension(); idx <= 0 && ext) {
-            // Read-only content of a newer schema version (X.680 §52.1).
+            // An unsupported extension (X.680 §52.1).
             w.set_encode_failed(choice_unknown_encode_error(def.name, *ext, "BER").c_str());
             return;
         }

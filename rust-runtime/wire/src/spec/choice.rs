@@ -87,7 +87,8 @@ pub enum UnknownOrigin {
 /// `bytes()`, its contents octets. PER carries the extension index past the
 /// known alternatives (X.691 §23) and the open-type octets (§11.2).
 ///
-/// Read-only: only this crate's decoders create one (there is no public
+/// An unsupported extension, kept for inspection only: only this crate's
+/// decoders create one (there is no public
 /// constructor), and no encoder writes it. A SEQUENCE/SET member holding it
 /// is left out where the member is OPTIONAL, DEFAULT or an extension
 /// addition; anywhere else the encode fails.

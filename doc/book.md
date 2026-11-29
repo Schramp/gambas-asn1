@@ -358,7 +358,8 @@ item, so test `is_unknown()` before treating `value()` as an item. Assigning
 an item (`v = E::item`, `set()`) clears the state. Validation does not count
 an unknown item as a violation.
 
-Such an item is **read-only**. The decoders keep and flag it; no encoder
+Such an item is an **unsupported extension**: the decoders keep it as the
+bits they read and flag it, for inspection only. No encoder
 writes it, not even the codec it came from, and the application has no API
 to set one. Passing newer-schema content on through an application built
 from an older schema is not supported: rebuild the application from the
@@ -404,7 +405,8 @@ does not define in every codec.
 `unknown()`. While it holds one, `get()` returns null; `set(item)` clears
 it. An extensible CHOICE keeps an unknown alternative as
 `Asn1Choice.UnknownExtension` (`origin()`, `tag()`, `index()`, `bytes()`),
-read with `unknownExtension()`. Both are read-only as in C++: every encode
+read with `unknownExtension()`. Both are unsupported extensions as in C++,
+kept for inspection only: every encode
 of them throws `EncodeException` with the same messages (a member holding
 the CHOICE is left out where it is OPTIONAL, DEFAULT or an extension
 addition). A non-extensible Java ENUMERATED holds items only (`enumSet`
@@ -1490,7 +1492,8 @@ Causes of a per-record error:
   selecting an alternative drops it. It is held in the CHOICE's own
   alternative storage as a `std::string`, so an extensible CHOICE's storage
   is at least `sizeof(std::string)`; an alternative of up to 15 octets needs
-  no allocation. Like an unknown ENUMERATED item it is read-only (see "Items
+  no allocation. Like an unknown ENUMERATED item it is an unsupported
+  extension, kept as read for inspection only (see "Items
   of a newer schema version"): no encoder writes it and there is no API to
   set one. Where the CHOICE is an OPTIONAL or DEFAULT member or a SEQUENCE
   extension addition, every encoder leaves that member out without an error.

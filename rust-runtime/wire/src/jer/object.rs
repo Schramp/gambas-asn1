@@ -24,7 +24,7 @@ fn encode_bare(m: MemberRef, c: &Constraints, out: &mut String, opts: Option<&cr
         MemberRef::Choice(inner) => encode_choice_into(inner, out, opts),
         MemberRef::SeqOf(inner) => encode_seqof_into(inner, c, out, opts),
         MemberRef::Enumerated(slot, spec) => {
-            // An item of a newer schema version is read-only (X.680 §52.1);
+            // An item of a newer schema version is an unsupported extension (X.680 §52.1);
             // a number that is no item of a non-extensible type is a bare
             // JSON number.
             if let Some(u) = slot.enum_unknown() {

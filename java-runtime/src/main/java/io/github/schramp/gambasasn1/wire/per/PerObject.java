@@ -588,7 +588,7 @@ public final class PerObject {
         int i = ch.activeIndex();
         if (i < 0) {
             // Nothing selected, or an alternative of a newer schema version,
-            // which is read-only (X.680 §52.1).
+            // which is an unsupported extension (X.680 §52.1).
             throw new EncodeException(Asn1Choice.noAlternativeError(ch, "PER"));
         }
         int root = rootCount(spec);

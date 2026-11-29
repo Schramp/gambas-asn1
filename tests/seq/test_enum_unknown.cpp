@@ -3,7 +3,7 @@
 //   ColorV1 ::= ENUMERATED { red, green, ..., cyan }
 //   ColorV2 ::= ENUMERATED { red, green, ..., cyan, magenta(10), yellow }
 // A version-2 value decoded with the version-1 type is kept as an unknown
-// item and is read-only: every encoder fails on it, the codec it came from
+// item, an unsupported extension for inspection only: every encoder fails on it, the codec it came from
 // included.
 #include <cstdio>
 #include <span>
@@ -77,7 +77,7 @@ static void test_per() {
     check("  ...matches no item", !(v1 == ColorV1::red) && !(v1 == ColorV1::cyan));
     bool failed = false;
     per_enc(ColorV1::asn_DEF, &v1, &failed);
-    check("  ...PER encode fails (read-only)", failed);
+    check("  ...PER encode fails (unsupported extension)", failed);
     ber_enc(ColorV1::asn_DEF, &v1, &failed);
     check("  ...BER encode fails", failed);
     xer_enc(ColorV1::asn_DEF, &v1, &failed);
@@ -97,7 +97,7 @@ static void test_ber() {
     check("  ...as unknown value 10", v1.unknown_kind() == EnumValue::Unknown::Value && v1.value() == 10);
     bool failed = false;
     ber_enc(ColorV1::asn_DEF, &v1, &failed);
-    check("  ...BER encode fails (read-only)", failed);
+    check("  ...BER encode fails (unsupported extension)", failed);
     per_enc(ColorV1::asn_DEF, &v1, &failed);
     check("  ...PER encode fails", failed);
     xer_enc(ColorV1::asn_DEF, &v1, &failed);

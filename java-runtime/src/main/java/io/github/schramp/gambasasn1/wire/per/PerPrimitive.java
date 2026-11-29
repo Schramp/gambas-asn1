@@ -243,7 +243,7 @@ public final class PerPrimitive {
      * a normally small non-negative whole number (§14.3).
      */
     static void encodeEnumerated(EnumSlot slot, EnumSpec spec, PerWriter w) {
-        // An item of a newer schema version is read-only (X.680 §52.1).
+        // An item of a newer schema version is an unsupported extension (X.680 §52.1).
         EnumUnknown u = slot.enumUnknown();
         if (u != null) {
             throw new EncodeException(u.encodeError(spec, "PER"));

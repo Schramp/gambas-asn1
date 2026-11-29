@@ -1,7 +1,7 @@
 // Rust leg of the items of a newer schema version (X.680 §52.1); mirrors
 // tests/seq/test_enum_unknown.cpp and tests/seq/test_choice_unknown.cpp.
-// A version-2 value decoded with the version-1 type is kept for inspection
-// and is read-only: every encoder fails on it (the codec it came from
+// A version-2 value decoded with the version-1 type is an unsupported
+// extension, kept for inspection only: every encoder fails on it (the codec it came from
 // included) with the same message as the C++ runtime. A SEQUENCE member
 // holding an unknown CHOICE alternative is left out where it is OPTIONAL or
 // an extension addition; elsewhere the encode fails.
@@ -57,7 +57,7 @@ fn test_enum(f: &mut i32) {
     let p = p.unwrap_or_else(|_| palette(vec![]));
     let item = p.0.first().copied();
     check("  ...as unknown ordinal 2", unknown(item.as_ref()) == Some((EnumUnknownKind::Ordinal, 2)), f);
-    check("  ...PER encode fails (read-only)",
+    check("  ...PER encode fails (unsupported extension)",
           err(per::object::encode_pdu(&p)) == "ENUMERATED ColorV1: extension item #2 of a newer schema version has no PER encoding", f);
     check("  ...BER encode fails",
           err(ber::object::encode_pdu(&p)) == "ENUMERATED ColorV1: extension item #2 of a newer schema version has no BER encoding", f);
@@ -68,7 +68,7 @@ fn test_enum(f: &mut i32) {
     let wire = ber::object::encode_pdu(&palette_v2(C2::magenta)).unwrap();
     let p = ber::object::decode_pdu::<P1>(&wire).unwrap_or_else(|_| palette(vec![]));
     check("v1 decodes v2 magenta as unknown value 10", unknown(p.0.first()) == Some((EnumUnknownKind::Value, 10)), f);
-    check("  ...BER encode fails (read-only)",
+    check("  ...BER encode fails (unsupported extension)",
           err(ber::object::encode_pdu(&p)) == "ENUMERATED ColorV1: value 10 of a newer schema version has no BER encoding", f);
     check("  ...JER encode fails",
           err(jer::object::encode_pdu(&p)) == "ENUMERATED ColorV1: value 10 of a newer schema version has no JER encoding", f);
@@ -107,7 +107,7 @@ fn test_choice(f: &mut i32) {
     check("v1 decodes v2 alternative d",
           m.as_ref().is_ok_and(|m| m.extract_unknown_extension().is_some_and(|e| e.origin() == UnknownOrigin::Ber)), f);
     if let Ok(m) = &m {
-        check("  ...BER encode fails (read-only)",
+        check("  ...BER encode fails (unsupported extension)",
               err(ber::object::encode_pdu(m)) == "CHOICE MsgV1: extension alternative of a newer schema version, read from BER, has no BER encoding", f);
         check("  ...PER encode fails",
               err(per::object::encode_pdu(m)) == "CHOICE MsgV1: extension alternative of a newer schema version, read from BER, has no PER encoding", f);
@@ -119,7 +119,7 @@ fn test_choice(f: &mut i32) {
     check("v1 decodes v2 alternative d as extension index 1",
           m.as_ref().is_ok_and(|m| m.extract_unknown_extension().is_some_and(|e| e.origin() == UnknownOrigin::Per && e.index() == 1)), f);
     if let Ok(m) = &m {
-        check("  ...PER encode fails (read-only)",
+        check("  ...PER encode fails (unsupported extension)",
               err(per::object::encode_pdu(m)) == "CHOICE MsgV1: extension alternative of a newer schema version, read from PER, has no PER encoding", f);
         check("  ...BER encode fails",
               err(ber::object::encode_pdu(m)) == "CHOICE MsgV1: extension alternative of a newer schema version, read from PER, has no BER encoding", f);

@@ -39,7 +39,7 @@ import org.junit.jupiter.api.Test;
 /**
  * Items of a newer schema version (X.680 §52.1; enum_unknown_test.asn1,
  * choice_unknown_test.asn1): a version-2 value decoded with the version-1
- * type is kept for inspection and is read-only: every encoder fails on it,
+ * type is an unsupported extension, kept for inspection only: every encoder fails on it,
  * the codec it came from included, with the same message as the C++ and
  * Rust runtimes. A SEQUENCE member holding an unknown CHOICE alternative is
  * left out where it is OPTIONAL or an extension addition; elsewhere the

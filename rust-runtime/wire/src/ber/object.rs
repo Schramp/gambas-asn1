@@ -71,7 +71,7 @@ pub(crate) fn encode_member_ref(m: MemberRef, framing: BerTagging, out: &mut Vec
             }
         }
         MemberRef::Enumerated(slot, spec) => {
-            // An item of a newer schema version is read-only (X.680 §52.1).
+            // An item of a newer schema version is an unsupported extension (X.680 §52.1).
             if let Some(u) = slot.enum_unknown() {
                 return Err(crate::spec::enumerated::unknown_encode_error(spec, u, "BER"));
             }
@@ -1100,7 +1100,7 @@ mod tests {
         }
     }
 
-    // X.680 §52.1: an alternative of a newer schema version is read-only,
+    // X.680 §52.1: an alternative of a newer schema version is an unsupported extension,
     // so every codec fails its encode, the one it was read from included.
     #[test]
     fn choice_without_known_alternative_fails_encode_without_panicking() {
