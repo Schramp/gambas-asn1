@@ -348,9 +348,14 @@ public final class PerObject {
         return spec.extAt() >= 0 ? spec.extAt() : spec.members().size();
     }
 
-    /** Present and, for a DEFAULT member, not equal to its default: written on the wire (X.691 §19.5). */
+    /**
+     * Present and, for a DEFAULT member, not equal to its default: written on
+     * the wire (X.691 §19.5). A member holding a CHOICE alternative of a newer
+     * schema version counts as absent ({@link Asn1Seq#encodedMember}), in the
+     * presence bitmaps and the member list alike.
+     */
     private static boolean sent(Asn1Seq s, int i) {
-        return !(s.getMember(i) instanceof MemberRef.Absent) && !s.isDefaultEqual(i);
+        return !(Asn1Seq.encodedMember(s, i) instanceof MemberRef.Absent) && !s.isDefaultEqual(i);
     }
 
     /** One extension addition (X.691 §19.9): its members {@code begin..end}, a group or one component. */
@@ -582,16 +587,9 @@ public final class PerObject {
         ChoiceSpec spec = ch.spec();
         int i = ch.activeIndex();
         if (i < 0) {
-            // An alternative of a newer schema version goes back as its
-            // extension index and open-type octets (X.691 §23.8).
-            Asn1Choice.UnknownExtension ext = ch.unknownExtension();
-            if (ext == null || ext.origin() != Asn1Choice.UnknownExtension.Origin.PER) {
-                throw new EncodeException(Asn1Choice.noAlternativeError(ch, "PER"));
-            }
-            w.putBits(1, 1);
-            PerLength.putNormallySmall(w, ext.index());
-            PerLength.putOctets(w, ext.bytes());
-            return;
+            // Nothing selected, or an alternative of a newer schema version,
+            // which is read-only (X.680 §52.1).
+            throw new EncodeException(Asn1Choice.noAlternativeError(ch, "PER"));
         }
         int root = rootCount(spec);
         boolean inExt = spec.extAt() >= 0 && i >= root;

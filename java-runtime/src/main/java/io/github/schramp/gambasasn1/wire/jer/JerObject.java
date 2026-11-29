@@ -214,7 +214,7 @@ public final class JerObject {
         w.ascii("{");
         boolean first = true;
         for (int i = 0; i < members.size(); i++) {
-            MemberRef m = s.getMember(i);
+            MemberRef m = Asn1Seq.encodedMember(s, i);
             if (m instanceof MemberRef.Absent) {
                 continue;
             }

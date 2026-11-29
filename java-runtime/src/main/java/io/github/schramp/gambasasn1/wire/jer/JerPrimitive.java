@@ -105,13 +105,13 @@ public final class JerPrimitive {
     }
 
     /**
-     * An ENUMERATED value as its identifier; a value without one, an unknown
-     * BER number among them, as its number (X.697 §22). An unknown ordinal or
-     * identifier has no JER form.
+     * An ENUMERATED value as its identifier; a number that is no item of a
+     * non-extensible type as its number (X.697 §22). An item of a newer
+     * schema version is read-only (X.680 §52.1) and fails the encode.
      */
     public static void encodeEnumerated(EnumSlot slot, EnumSpec spec, JerWriter w) {
         EnumUnknown u = slot.enumUnknown();
-        if (u != null && u.kind() != EnumUnknown.Kind.VALUE) {
+        if (u != null) {
             throw new EncodeException(u.encodeError(spec, "JER"));
         }
         long v = slot.enumGet();
