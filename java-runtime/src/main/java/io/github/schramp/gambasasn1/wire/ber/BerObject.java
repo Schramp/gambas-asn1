@@ -261,9 +261,9 @@ public final class BerObject {
             case MemberRef.Unsupported(String reason) -> throw new EncodeException(reason);
             case MemberRef.Primitive(var p, var owner) -> BerPrimitive.encode(p, framing, out);
             case MemberRef.Enumerated(EnumSlot slot, var spec) -> {
-                // An unknown item encodes only as the number BER carried.
+                // An item of a newer schema version is read-only (X.680 §52.1).
                 EnumUnknown u = slot.enumUnknown();
-                if (u != null && u.kind() != EnumUnknown.Kind.VALUE) {
+                if (u != null) {
                     throw new EncodeException(u.encodeError(spec, "BER"));
                 }
                 byte[] content = BerPrimitive.encodeInteger(slot.enumGet());
@@ -453,7 +453,7 @@ public final class BerObject {
             if (rows.get(i).optional() && s.isDefaultEqual(i)) {
                 continue;
             }
-            encodeMemberRef(s.getMember(i), rows.get(i).ber(), out, opts);
+            encodeMemberRef(Asn1Seq.encodedMember(s, i), rows.get(i).ber(), out, opts);
         }
     }
 
@@ -632,8 +632,9 @@ public final class BerObject {
     }
 
     /**
-     * The selected alternative under its row's framing (X.690 §8.13), or an
-     * unknown extension alternative replayed as it was read (X.680 §6).
+     * The selected alternative under its row's framing (X.690 §8.13). An
+     * alternative of a newer schema version is read-only (X.680 §52.1) and
+     * fails the encode.
      */
     private static void encodeChoiceAlternative(Asn1Choice c, ByteSink out, ContainedOptions opts) {
         int i = c.activeIndex();
@@ -641,13 +642,9 @@ public final class BerObject {
             encodeMemberRef(c.getActive(), c.spec().alternatives().get(i).ber(), out, opts);
             return;
         }
-        // An alternative of a newer schema version goes back as the TLV it
-        // arrived in (X.680 §52.1 relaying).
-        Asn1Choice.UnknownExtension ext = c.unknownExtension();
-        if (ext == null || ext.origin() != Asn1Choice.UnknownExtension.Origin.BER) {
-            throw new EncodeException(Asn1Choice.noAlternativeError(c, "BER"));
-        }
-        BerWriter.writePrimitive(out, ext.tag(), ext.bytes());
+        // Nothing selected, or an alternative of a newer schema version,
+        // which is read-only (X.680 §52.1).
+        throw new EncodeException(Asn1Choice.noAlternativeError(c, "BER"));
     }
 
     /** Decode counterpart of {@link #encodeChoice}. */

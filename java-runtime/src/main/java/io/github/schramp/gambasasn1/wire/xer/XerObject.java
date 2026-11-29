@@ -184,7 +184,7 @@ public final class XerObject {
         w.open(name);
         boolean any = false;
         for (int i = 0; i < members.size(); i++) {
-            MemberRef m = s.getMember(i);
+            MemberRef m = Asn1Seq.encodedMember(s, i);
             if (m instanceof MemberRef.Absent) {
                 continue;
             }
@@ -487,13 +487,13 @@ public final class XerObject {
     }
 
     /**
-     * The item's identifier as an empty element; a value outside the table,
-     * an unknown BER number among them, as its number. An unknown ordinal or
-     * identifier has no XER form.
+     * The item's identifier as an empty element (X.693 §9.3). An item of a
+     * newer schema version is read-only (X.680 §52.1) and fails the encode;
+     * so does a value outside the table, which has no XER form.
      */
     private static void encodeEnumerated(EnumSlot slot, EnumSpec spec, XerWriter w) {
         EnumUnknown u = slot.enumUnknown();
-        if (u != null && u.kind() != EnumUnknown.Kind.VALUE) {
+        if (u != null) {
             throw new EncodeException(u.encodeError(spec, "XER"));
         }
         long v = slot.enumGet();
@@ -503,7 +503,7 @@ public final class XerObject {
                 return;
             }
         }
-        w.ascii(Long.toString(v));
+        throw new EncodeException("ENUMERATED " + spec.name() + ": value " + v + " is not one of its items");
     }
 
     /**

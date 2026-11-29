@@ -337,8 +337,10 @@ class BuiltinAliasBerTest {
         assertThrows(DecodeException.class, () -> BerObject.decode(new Color(), new byte[] {0x0A, 0x01, 0x02}));
         ExtColor ext = new ExtColor();
         BerObject.decode(ext, new byte[] {0x0A, 0x01, 0x05});
-        assertEquals(io.github.schramp.gambasasn1.wire.spec.EnumUnknown.ofValue(5), ext.unknown());
-        assertArrayEquals(new byte[] {0x0A, 0x01, 0x05}, BerObject.encode(ext));
+        assertEquals(io.github.schramp.gambasasn1.wire.spec.EnumUnknown.Kind.VALUE, ext.unknown().kind());
+        assertEquals(5, ext.unknown().value());
+        // Read-only (X.680 §52.1): no encoder writes it back.
+        assertThrows(io.github.schramp.gambasasn1.wire.io.EncodeException.class, () -> BerObject.encode(ext));
     }
 
     @Test

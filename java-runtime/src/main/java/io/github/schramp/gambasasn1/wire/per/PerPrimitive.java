@@ -243,15 +243,10 @@ public final class PerPrimitive {
      * a normally small non-negative whole number (§14.3).
      */
     static void encodeEnumerated(EnumSlot slot, EnumSpec spec, PerWriter w) {
-        // An unknown item encodes only as the ordinal PER carried.
+        // An item of a newer schema version is read-only (X.680 §52.1).
         EnumUnknown u = slot.enumUnknown();
         if (u != null) {
-            if (u.kind() != EnumUnknown.Kind.ORDINAL) {
-                throw new EncodeException(u.encodeError(spec, "PER"));
-            }
-            w.putBits(1, 1);
-            PerLength.putNormallySmall(w, u.value());
-            return;
+            throw new EncodeException(u.encodeError(spec, "PER"));
         }
         long value = slot.enumGet();
         int index = -1;

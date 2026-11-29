@@ -2333,7 +2333,7 @@ set(java_leg_constructed_strings_PDUS
 set(java_leg_enum_unknown_PDUS
     ColorV1 ColorV2 FixedColor PaletteV1 PaletteV2 FixedPalette)
 set(java_leg_choice_unknown_PDUS
-    MsgV1 MsgV2)
+    MsgV1 MsgV2 HolderV1 HolderV2 MandatoryV1 MandatoryV2 ListV1 ListV2 ExtHolderV1 ExtHolderV2)
 set(java_leg_outputs)
 foreach(leg builtin_alias_ber choice_ber sequence_ber seqof_ber constraints_ber set_ber tagging_ber default_ber ext_ber recursion_ber recursion_choice_ber containing
         xer_encoding_instr xer_alt_instruction rust_seqof_base64_elem xer_value_list real_jer_base jer_escape jer_null_absent

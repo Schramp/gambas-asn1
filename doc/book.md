@@ -399,13 +399,19 @@ arm. A non-extensible enum is unchanged and rejects a number or identifier it
 does not define in every codec.
 
 **Java.** A generated extensible ENUMERATED class holds such an item as an
-`io.github.schramp.gambasasn1.wire.spec.EnumUnknown` record (`kind()` is
-`VALUE`, `ORDINAL` or `IDENTIFIER`; `value()` the number, ordinal or 0),
-read with `unknown()`. While it holds one, `get()` returns null; `set(item)`
-clears it. The codecs keep and re-encode it as C++ does and throw
-`EncodeException` with the same messages. An extensible CHOICE keeps an
-unknown alternative as `Asn1Choice.UnknownExtension` (`origin()`, `tag()`,
-`index()`, `bytes()`) and writes it back in the codec it came from.
+`io.github.schramp.gambasasn1.wire.spec.EnumUnknown` (`kind()` is `VALUE`,
+`ORDINAL` or `IDENTIFIER`; `value()` the number, ordinal or 0), read with
+`unknown()`. While it holds one, `get()` returns null; `set(item)` clears
+it. An extensible CHOICE keeps an unknown alternative as
+`Asn1Choice.UnknownExtension` (`origin()`, `tag()`, `index()`, `bytes()`),
+read with `unknownExtension()`. Both are read-only as in C++: every encode
+of them throws `EncodeException` with the same messages (a member holding
+the CHOICE is left out where it is OPTIONAL, DEFAULT or an extension
+addition). A non-extensible Java ENUMERATED holds items only (`enumSet`
+refuses any other number), so its XER form always exists. Their factories are
+public only because the decoders live in other packages; called from
+outside the runtime they throw
+`UnsupportedOperationException: EnumUnknown.ofValue: content of a newer schema version is created by the decoders only`.
 
 ### REAL values
 
