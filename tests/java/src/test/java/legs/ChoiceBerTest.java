@@ -166,7 +166,7 @@ class ChoiceBerTest {
     void anUnselectedValueIsAnEncodeError() throws DecodeException {
         // An alternative of a newer schema version is created by the decoders only.
         assertThrows(UnsupportedOperationException.class,
-                () -> Asn1Choice.UnknownExtension.ber(Tag.universal(1, false), hex("FF")));
+                () -> Asn1Choice.UnknownExtension.ber(null, Tag.universal(1, false), hex("FF")));
         ExtRoot r = new ExtRoot();
         BerObject.decode(r, hex("0101FF"));
         Asn1Choice.UnknownExtension ext = r.unknownExtension();

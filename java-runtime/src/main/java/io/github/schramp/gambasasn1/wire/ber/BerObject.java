@@ -40,6 +40,10 @@ import java.util.List;
  * and decodes every one of them.
  */
 public final class BerObject {
+    /** Lets this decoder create content of a newer schema version (X.680 §52.1). */
+    private static final io.github.schramp.gambasasn1.wire.spec.RuntimeKey KEY =
+            io.github.schramp.gambasasn1.wire.spec.RuntimeKey.get();
+
     private static final Tag ENUMERATED_TAG = Tag.universal(UniversalTag.ENUMERATED, false);
 
     private BerObject() {
@@ -431,7 +435,7 @@ public final class BerObject {
         }
         int len = tlv.value().remaining();
         long v = BerPrimitive.decodeInteger(tlv.value(), start);
-        if (!EnumUnknown.setNumber(slot, spec, v)) {
+        if (!EnumUnknown.setNumber(KEY, slot, spec, v)) {
             throw new DecodeException("invalid ENUMERATED value: " + v, start);
         }
         r.markContents(slot, r.position() - len, r.position());
@@ -687,7 +691,7 @@ public final class BerObject {
             throw new DecodeException("CHOICE " + spec.name() + ": no alternative has tag " + tag, start);
         }
         Tlv tlv = r.readTlv();
-        c.setUnknownExtension(Asn1Choice.UnknownExtension.ber(tlv.tag(), tlv.value().remainingBytes()));
+        c.setUnknownExtension(Asn1Choice.UnknownExtension.ber(KEY, tlv.tag(), tlv.value().remainingBytes()));
     }
 
     /** The alternative whose dispatch entry has {@code tag}'s class and number, or -1. */

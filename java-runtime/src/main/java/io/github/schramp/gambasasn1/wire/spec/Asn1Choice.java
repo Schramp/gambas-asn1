@@ -15,8 +15,8 @@ public interface Asn1Choice {
      * one only: no placeholder can be read as a real tag or index.
      *
      * <p>An unsupported extension, kept for inspection only: only the
-     * runtime's decoders create one (the factories
-     * refuse any other caller), and no encoder writes it. A SEQUENCE/SET
+     * runtime's decoders create one (the factories require the
+     * {@link RuntimeKey}), and no encoder writes it. A SEQUENCE/SET
      * member holding it is left out where the member is OPTIONAL, DEFAULT or
      * an extension addition; anywhere else the encode fails.
      */
@@ -38,14 +38,14 @@ public interface Asn1Choice {
         }
 
         /** A BER alternative: its TLV's tag and contents octets. Decoders only. */
-        public static UnknownExtension ber(Tag tag, byte[] bytes) {
-            RuntimeOnly.check("UnknownExtension.ber");
+        public static UnknownExtension ber(RuntimeKey key, Tag tag, byte[] bytes) {
+            RuntimeKey.require(key, "UnknownExtension.ber");
             return new UnknownExtension(Origin.BER, java.util.Objects.requireNonNull(tag), 0, bytes.clone());
         }
 
         /** A PER alternative: its extension index and open-type octets. Decoders only. */
-        public static UnknownExtension per(long index, byte[] bytes) {
-            RuntimeOnly.check("UnknownExtension.per");
+        public static UnknownExtension per(RuntimeKey key, long index, byte[] bytes) {
+            RuntimeKey.require(key, "UnknownExtension.per");
             return new UnknownExtension(Origin.PER, null, index, bytes.clone());
         }
 
