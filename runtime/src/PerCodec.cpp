@@ -980,8 +980,7 @@ public:
             else hi = mid - 1;
         }
         if (ordinal < 0) {
-            stream.set_encode_failed((std::string("ENUMERATED ") + def.name + ": value " +
-                                      std::to_string(value) + " is not one of its items").c_str());
+            stream.set_encode_failed(enum_not_item_encode_error(def.name, value).c_str());
             return;
         }
         bool is_ext = ordinal >= rcount;

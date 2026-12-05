@@ -88,6 +88,16 @@ inline std::string enum_unknown_text(const EnumValue& v) {
     return "value " + std::to_string(v.value());
 }
 
+/// @brief Encode error for a number that is no item of a non-extensible
+///        type, which no encoder writes (X.680 §20), e.g.
+///        "ENUMERATED Color: value 99 is not one of its items".
+/// @param type_name  The ENUMERATED type's name.
+/// @param v          The number.
+/// @return The message.
+inline std::string enum_not_item_encode_error(const char* type_name, long v) {
+    return std::string("ENUMERATED ") + type_name + ": value " + std::to_string(v) + " is not one of its items";
+}
+
 /// @brief Encode error for an unknown item, which no encoder writes,
 ///        e.g. "ENUMERATED Color: extension item #3 of a newer schema
 ///        version has no BER encoding".

@@ -105,9 +105,14 @@ public final class JerPrimitive {
     }
 
     /**
-     * An ENUMERATED value as its identifier; a number that is no item of a
-     * non-extensible type as its number (X.697 §22). An item of a newer
-     * schema version is an unsupported extension (X.680 §52.1) and fails the encode.
+     * An ENUMERATED value as its identifier (X.697 §22). An item of a newer
+     * schema version is an unsupported extension (X.680 §52.1) and fails the
+     * encode, and so does any other number that is no item.
+     *
+     * @param slot the value
+     * @param spec the type's table
+     * @param w    the output
+     * @throws EncodeException for a value that is no item
      */
     public static void encodeEnumerated(EnumSlot slot, EnumSpec spec, JerWriter w) {
         EnumUnknown u = slot.enumUnknown();
@@ -121,7 +126,7 @@ public final class JerPrimitive {
                 return;
             }
         }
-        w.ascii(Long.toString(v));
+        throw new EncodeException("ENUMERATED " + spec.name() + ": value " + v + " is not one of its items");
     }
 
     /**
