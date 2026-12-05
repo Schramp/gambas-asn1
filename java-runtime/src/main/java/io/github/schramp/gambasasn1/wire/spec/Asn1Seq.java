@@ -18,4 +18,25 @@ public interface Asn1Seq {
 
     /** Constraint check of member {@code index}: 0 when valid, otherwise the signed distance to the bound. */
     long validate(int index);
+
+    /**
+     * Member {@code index} of {@code s} as every encoder sees it: also
+     * {@link MemberRef#ABSENT} for an OPTIONAL, DEFAULT or extension-addition
+     * member holding a CHOICE alternative of a newer schema version. Such an
+     * alternative is an unsupported extension (X.680 §52.1), so encoders leave the member
+     * out; where the CHOICE is mandatory its own encoder fails.
+     *
+     * @param s     the SEQUENCE/SET
+     * @param index the member
+     * @return the member, or ABSENT
+     */
+    static MemberRef encodedMember(Asn1Seq s, int index) {
+        MemberRef m = s.getMember(index);
+        SequenceSpec spec = s.spec();
+        boolean omittable = spec.members().get(index).optional() || (spec.extAt() >= 0 && index >= spec.extAt());
+        if (omittable && m instanceof MemberRef.Choice(Asn1Choice c) && c.unknownExtension() != null) {
+            return MemberRef.ABSENT;
+        }
+        return m;
+    }
 }

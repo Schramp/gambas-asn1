@@ -1,3 +1,4 @@
+#include "RuntimeAccess.hpp"
 #include <cassert>
 #include <asn1cpp/codec/DecodeDepth.hpp>
 #include <asn1cpp/codec/XerCodec.hpp>
@@ -604,24 +605,59 @@ struct AnyXerHandler final : IXerTypeHandler {
     }
 };
 
+/// @brief Store an XER/JER ENUMERATED identifier: the matching item, or for
+///        an extensible type an unknown item (X.680 §52.1; X.693 §8.6.1,
+///        §8.6.4: a BASIC-XER decoder accepts unknown enumerations).
+/// @return False when the identifier is no item of a non-extensible type.
+static bool set_enum_identifier(const EnumSpec& spec, EnumValue& ev, std::string_view name) {
+    for (int i = 0; i < spec.count; ++i) {
+        if (name == spec.entries[i].name) {
+            detail::RuntimeAccess::set_item(ev, spec.entries[i].value);
+            return true;
+        }
+    }
+    if (!spec.extensible) return false;
+    detail::RuntimeAccess::set_identifier(ev);
+    return true;
+}
+
+/// @brief The identifier XER writes for ENUMERATED value \p ev of \p def
+///        (X.693 §9.3: an ENUMERATED value is named by its item), or null
+///        with the encode failed: an unknown item of a newer schema version
+///        is an unsupported extension (X.680 §52.1), and a number that is no item has no
+///        XER form.
+/// @param s    Stream to mark failed.
+/// @param def  The ENUMERATED type.
+/// @param ev   The value.
+/// @return The item's identifier, or nullptr.
+static const char* xer_enum_identifier(XerEncodeStream& s, const TypeDescriptor& def, const EnumValue& ev) {
+    if (ev.is_unknown()) {
+        s.set_encode_failed(enum_unknown_encode_error(def.name, ev, "XER").c_str());
+        return nullptr;
+    }
+    long v = ev.value();
+    const EnumSpec& spec = *def.enum_spec;
+    int lo = 0, hi = spec.count - 1;
+    while (lo <= hi) {
+        int mid = (lo + hi) / 2;
+        if (spec.entries[mid].value == v) return spec.entries[mid].name;
+        if (spec.entries[mid].value < v) lo = mid + 1; else hi = mid - 1;
+    }
+    s.set_encode_failed((std::string("ENUMERATED ") + def.name + ": value " + std::to_string(v) +
+                         " is not one of its items").c_str());
+    return nullptr;
+}
+
 struct EnumeratedXerHandler final : IXerTypeHandler {
+    /// @brief Encode an ENUMERATED as \c <Type><item/></Type> (X.693 §9.3).
     void encode(const XerCodec&, XerEncodeStream& s,
                 const TypeDescriptor& def, const Asn1Object* src) const override {
-        auto& os = s.os();
-        long v = static_cast<const EnumValue*>(src)->value();
-        const EnumSpec& spec = *def.enum_spec;
-        const char* name = nullptr;
-        int lo = 0, hi = spec.count - 1;
-        while (lo <= hi) {
-            int mid = (lo + hi) / 2;
-            if (spec.entries[mid].value == v) { name = spec.entries[mid].name; break; }
-            if (spec.entries[mid].value < v) lo = mid + 1; else hi = mid - 1;
-        }
-        os << '<' << def.name << '>';
-        if (name) os << '<' << name << "/>";
-        else      os << v;
-        os << "</" << def.name << ">\n";
+        const char* name = xer_enum_identifier(s, def, *static_cast<const EnumValue*>(src));
+        if (!name) return;
+        s.os() << '<' << def.name << "><" << name << "/></" << def.name << ">\n";
     }
+    /// @brief Decode \c <Type><item/></Type>; an unknown identifier of an
+    ///        extensible type is kept as an unknown item (X.693 §8.6.4).
     DecodeResult decode(const XerCodec&, XerDecodeStream& s,
                         const TypeDescriptor& def, Asn1Object* dest) const override {
         auto outer = xer_detail::consume_tag(s);
@@ -638,13 +674,8 @@ struct EnumeratedXerHandler final : IXerTypeHandler {
         auto close_outer = xer_detail::consume_tag(s);
         if (!close_outer.closing || close_outer.name != def.name)
             return decode_err(DecodeError(std::string("XER: expected </") + def.name + ">"));
-        const EnumSpec& spec = *def.enum_spec;
-        for (int i = 0; i < spec.count; ++i) {
-            if (inner.name == spec.entries[i].name) {
-                static_cast<EnumValue*>(dest)->set(spec.entries[i].value);
-                return decode_ok();
-            }
-        }
+        if (set_enum_identifier(*def.enum_spec, *static_cast<EnumValue*>(dest), inner.name))
+            return decode_ok();
         return decode_err(DecodeError("XER: unknown enum value: " + inner.name));
     }
 };
@@ -733,15 +764,7 @@ struct SeqOfXerHandler final : IXerTypeHandler {
                     if (!cl.closing || cl.name != vt.name)
                         return decode_err(DecodeError("XER SEQOF ENUM: malformed value tag"));
                 }
-                const EnumSpec& esp = *edef.enum_spec;
-                bool found = false;
-                for (int k = 0; k < esp.count; ++k) {
-                    if (vt.name == esp.entries[k].name) {
-                        static_cast<EnumValue*>(eptr)->set(esp.entries[k].value);
-                        found = true; break;
-                    }
-                }
-                if (!found)
+                if (!set_enum_identifier(*edef.enum_spec, *static_cast<EnumValue*>(eptr), vt.name))
                     return decode_err(DecodeError("XER SEQOF ENUM: unknown value: " + vt.name));
             } else {
                 // X.693 §12: use declared element name when set, else edef.name
@@ -782,17 +805,9 @@ private:
             if (is_null) {
                 os << '<' << edef.name << "/>";
             } else if (edef.enum_spec) {
-                long v = static_cast<const EnumValue*>(eptr)->value();
-                const EnumSpec& esp = *edef.enum_spec;
-                const char* name = nullptr;
-                int lo = 0, hi = esp.count - 1;
-                while (lo <= hi) {
-                    int mid = (lo + hi) / 2;
-                    if (esp.entries[mid].value == v) { name = esp.entries[mid].name; break; }
-                    if (esp.entries[mid].value < v) lo = mid + 1; else hi = mid - 1;
-                }
-                if (name) os << '<' << name << "/>";
-                else      os << v;
+                const char* name = xer_enum_identifier(s, edef, *static_cast<const EnumValue*>(eptr));
+                if (!name) return;
+                os << '<' << name << "/>";
             } else {
                 os << (static_cast<const Boolean*>(eptr)->value() ? "<true/>" : "<false/>");
             }
@@ -900,6 +915,9 @@ struct ContainedXer {
 };
 
 struct SequenceXerHandler final : IXerTypeHandler {
+    /// @brief Encode a SEQUENCE/SET as an element per present member
+    ///        (X.693 §9.3); a member holding a CHOICE alternative of a newer
+    ///        schema version is left out (optional_member_encoded).
     void encode(const XerCodec& codec, XerEncodeStream& s,
                 const TypeDescriptor& def, const Asn1Object* src) const override {
         auto& os = s.os();
@@ -908,7 +926,7 @@ struct SequenceXerHandler final : IXerTypeHandler {
         for (int i = 0; i < spec.count; ++i) {
             const auto& mbr = spec.members[i];
             if (!mbr.type_descriptor) continue;
-            if (mbr.optional && !mbr.optional_ops.is_present(src)) continue;
+            if (mbr.optional && !optional_member_encoded(mbr, src)) continue;
             any_present = true;
             break;
         }
@@ -926,7 +944,7 @@ struct SequenceXerHandler final : IXerTypeHandler {
             if (contained) ++cnext;
             const auto& mbr = spec.members[i];
             if (!mbr.type_descriptor) continue;
-            if (mbr.optional && !mbr.optional_ops.is_present(src)) continue;
+            if (mbr.optional && !optional_member_encoded(mbr, src)) continue;
             const Asn1Object* mptr = mbr.optional_ops.member_ptr(src, mbr.offset);
             TypeDescriptor mdef = *mbr.type_descriptor;
             mdef.name = mbr.name;
@@ -1011,7 +1029,10 @@ struct ChoiceXerHandler final : IXerTypeHandler {
         const ChoiceInterface* ch = static_cast<const ChoiceInterface*>(src);
         int pr = ch->_present;
         if (pr <= 0 || pr > spec.count) {
-            std::string reason = std::string("CHOICE ") + def.name + ": no alternative selected";
+            auto ext = ch->unknown_extension();
+            std::string reason = ext
+                ? choice_unknown_encode_error(def.name, *ext, "XER")
+                : std::string("CHOICE ") + def.name + ": no alternative selected";
             s.set_encode_failed(reason.c_str());
             return;
         }
