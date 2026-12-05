@@ -150,7 +150,7 @@ class UnknownItemsTest {
         MsgV1 m = new MsgV1();
         PerObject.decode(m, wire);
         assertEquals(Asn1Choice.UnknownExtension.Origin.PER, m.unknownExtension().origin());
-        assertEquals(1, m.unknownExtension().index());
+        assertEquals(java.util.OptionalLong.of(1), m.unknownExtension().index());
         assertEquals("CHOICE MsgV1: extension alternative of a newer schema version, read from PER, has no PER encoding",
                 assertThrows(EncodeException.class, () -> PerObject.encode(m)).getMessage());
         assertEquals("CHOICE MsgV1: extension alternative of a newer schema version, read from PER, has no BER encoding",

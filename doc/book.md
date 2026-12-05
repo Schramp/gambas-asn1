@@ -417,7 +417,9 @@ does not define in every codec.
 `ORDINAL` or `IDENTIFIER`; `value()` the number, ordinal or 0), read with
 `unknown()`. While it holds one, `get()` returns null; `set(item)` clears
 it. An extensible CHOICE keeps an unknown alternative as
-`Asn1Choice.UnknownExtension` (`origin()`, `tag()`, `index()`, `bytes()`),
+`Asn1Choice.UnknownExtension` (`origin()`, `bytes()`, and `tag()` /
+`index()` returning `Optional<Tag>` / `OptionalLong`, present for a BER /
+PER alternative only),
 read with `unknownExtension()`. Both are unsupported extensions as in C++,
 kept for inspection only: every encode
 of them throws `EncodeException` with the same messages (a member holding
@@ -1502,7 +1504,9 @@ Causes of a per-record error:
   alternative of a newer schema version selects nothing and keeps it
   (`unknown_extension()`, X.680 §52.1): BER keeps the TLV (tag and contents
   octets), PER the extension index and open-type octets (X.691 §23), for
-  the application to inspect or log. Copies and moves carry it, and
+  the application to inspect or log. `origin` names the codec and `bytes`
+  the octets; `tag()` is set for a BER alternative only and `index()` for a
+  PER one only (both `std::optional`), so neither returns a placeholder. Copies and moves carry it, and
   selecting an alternative drops it. It is held in the CHOICE's own
   alternative storage as a `std::string`, so an extensible CHOICE's storage
   is at least `sizeof(std::string)`; an alternative of up to 15 octets needs
@@ -1519,8 +1523,9 @@ Causes of a per-record error:
   `CHOICE MsgV1: extension alternative of a newer schema version, read from BER, has no BER encoding`.
   A Rust extensible CHOICE keeps such an alternative the same way, in its
   `UnknownExtension(asn1cpp_wire::spec::choice::UnknownExtension)` variant
-  (read with `extract_unknown_extension()`; getters `origin()`, `tag()`,
-  `index()`, `bytes()`, no public constructor). Its encoders follow the same
+  (read with `extract_unknown_extension()`; getters `origin()`, `bytes()`,
+  and `tag()` / `index()` returning `Option`, set for a BER / PER
+  alternative only; no public constructor). Its encoders follow the same
   rule: the member is left out where it is OPTIONAL, DEFAULT or an extension
   addition, and any other encode fails with the same message.
 - **A PER constraint violation** — a character string outside its SIZE or

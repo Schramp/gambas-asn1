@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import gen.choice_ber.Auto;
 import gen.choice_ber.Ext;
@@ -141,7 +142,8 @@ class ChoiceBerTest {
         ExtRoot r = new ExtRoot();
         BerObject.decode(r, hex("0101FF"));
         assertEquals(-1, r.activeIndex());
-        assertEquals(Tag.universal(1, false), r.unknownExtension().tag());
+        assertEquals(java.util.Optional.of(Tag.universal(1, false)), r.unknownExtension().tag());
+        assertTrue(r.unknownExtension().index().isEmpty());
         assertArrayEquals(hex("FF"), r.unknownExtension().bytes());
         assertThrows(EncodeException.class, () -> BerObject.encode(r));
     }
