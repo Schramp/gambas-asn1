@@ -49,13 +49,14 @@ struct RuntimeAccess {
     static void set_ber(ChoiceInterface& ch, Tag tag, std::span<const uint8_t> contents) {
         ch.set_unknown_ber(tag, contents);
     }
-    /// @brief Keep a PER alternative of a newer schema version: extension index
-    ///        and open-type octets (X.691 §23.8).
-    /// @param ch      Destination CHOICE.
-    /// @param index   The extension index.
-    /// @param octets  The open-type octets.
-    static void set_per(ChoiceInterface& ch, long index, std::span<const uint8_t> octets) {
-        ch.set_unknown_per(index, octets);
+    /// @brief Start a PER alternative of a newer schema version: keep its
+    ///        extension index and return the storage the decoder appends the
+    ///        open-type octets to, so they are copied once.
+    /// @param ch     Destination CHOICE.
+    /// @param index  The extension index.
+    /// @return The storage to append the octets to.
+    static std::string& begin_per(ChoiceInterface& ch, long index) {
+        return ch.begin_unknown_per(index);
     }
 };
 
