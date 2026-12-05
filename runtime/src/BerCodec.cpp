@@ -982,7 +982,11 @@ struct SequenceBerHandler final : IBerTypeHandler {
     ///        (X.690 §8.9/§8.11). An absent OPTIONAL member, a DEFAULT member
     ///        equal to its default, and a member holding a CHOICE alternative
     ///        of a newer schema version (an unsupported extension, optional_member_encoded)
-    ///        are left out.
+    ///        are left out. Such a CHOICE as a mandatory member of a present
+    ///        extension addition group fails the encode (optional_member_encoded).
+    /// @param w    Output writer; marked failed as described.
+    /// @param def  The SEQUENCE/SET type.
+    /// @param src  The value to write.
     void encode(const BerCodec& codec, BerWriter& w,
                 const TypeDescriptor& def, const Asn1Object* src) const override {
         const auto& spec = *def.sequence_spec;
@@ -990,7 +994,7 @@ struct SequenceBerHandler final : IBerTypeHandler {
             for (int i = 0; i < spec.count; ++i) {
                 const auto& mbr = spec.members[i];
                 if (!mbr.type_descriptor) continue;
-                if (mbr.optional && !optional_member_encoded(mbr, src)) {
+                if (mbr.optional && !optional_member_encoded(spec, i, src)) {
                     if (debug_flags() & DBG_BER_WRITE)
                         std::fprintf(stderr, "[BER-WRITE] %s.%s absent (optional)\n",
                                      def.name, mbr.name);

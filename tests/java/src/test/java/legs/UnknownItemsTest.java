@@ -10,6 +10,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import gen.choice_unknown.ExtHolderV1;
 import gen.choice_unknown.ExtHolderV2;
+import gen.choice_unknown.GroupHolderV1;
+import gen.choice_unknown.GroupHolderV2;
 import gen.choice_unknown.HolderV1;
 import gen.choice_unknown.HolderV2;
 import gen.choice_unknown.ListV1;
@@ -197,6 +199,31 @@ class UnknownItemsTest {
         PerObject.decode(pback, PerObject.encode(p));
         assertNull(pback.m());
         assertEquals(7, pback.n().get());
+    }
+
+    @Test
+    void mandatoryGroupMemberFailsEveryEncoder() throws DecodeException {
+        // X.680 §24.12: a present group carries its mandatory members; none
+        // of the encoders writes a partial group or drops the group.
+        for (boolean withK : new boolean[] {false, true}) {
+            GroupHolderV2 g2 = new GroupHolderV2();
+            g2.n(new Asn1Integer(7));
+            g2.m(v2d());
+            if (withK) g2.k(new Asn1Integer(5));
+            for (boolean per : new boolean[] {false, true}) {
+                GroupHolderV1 g1 = new GroupHolderV1();
+                if (per) PerObject.decode(g1, PerObject.encode(g2));
+                else BerObject.decode(g1, BerObject.encode(g2));
+                assertNotNull(g1.m().unknownExtension());
+                assertEquals(withK, g1.k() != null);
+                String expected = "CHOICE MsgV1: extension alternative of a newer schema version, read from "
+                        + (per ? "PER" : "BER") + ", has no BER encoding";
+                assertEquals(expected, assertThrows(EncodeException.class, () -> BerObject.encode(g1)).getMessage());
+                assertThrows(EncodeException.class, () -> PerObject.encode(g1));
+                assertThrows(EncodeException.class, () -> XerObject.encode(g1));
+                assertThrows(EncodeException.class, () -> JerObject.encode(g1));
+            }
+        }
     }
 
     @Test

@@ -1127,7 +1127,12 @@ static bool jer_value_may_be_null(const TypeDescriptor& def) {
 struct SequenceJerHandler final : IJerTypeHandler {
     /// @brief Encode a SEQUENCE/SET as a JSON object of its present members
     ///        (X.697 §11); a member holding a CHOICE alternative of a newer
-    ///        schema version is left out (optional_member_encoded).
+    ///        schema version is left out (optional_member_encoded); as a
+    ///        mandatory member of a present extension addition group it
+    ///        fails the encode (optional_member_encoded).
+    /// @param s    Output stream; marked failed as described.
+    /// @param def  The SEQUENCE/SET type.
+    /// @param src  The value to write.
     void encode(const JerCodec& codec, JerEncodeStream& s,
                 const TypeDescriptor& def, const Asn1Object* src) const override {
         auto& os = s.os();
@@ -1143,7 +1148,7 @@ struct SequenceJerHandler final : IJerTypeHandler {
             if (contained) ++cnext;
             const auto& mbr = spec.members[i];
             if (!mbr.type_descriptor) continue;
-            if (mbr.optional && !optional_member_encoded(mbr, src)) continue;
+            if (mbr.optional && !optional_member_encoded(spec, i, src)) continue;
             if (!first) os << ',';
             first = false;
             const Asn1Object* mptr = mbr.optional_ops.member_ptr(src, mbr.offset);

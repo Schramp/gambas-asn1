@@ -178,6 +178,34 @@ fn test_positions(f: &mut i32) {
             check(&format!("  ...{c} encode leaves m out"), ok.is_some_and(|b| b.m.is_none() && b.n.0 == 7), f);
         }
     }
+
+    // X.680 §24.12: a present group carries its mandatory members, and the
+    // unknown alternative has no encoding, so every encoder fails; none
+    // writes a partial group or drops the group.
+    for with_k in [false, true] {
+        let g2 = GroupHolderV2::GroupHolderV2 {
+            n: asn1cpp_wire::integer::Integer(7),
+            m: Some(Box::new(v2_d())),
+            k: with_k.then_some(asn1cpp_wire::integer::Integer(5)),
+        };
+        for per_codec in [false, true] {
+            let wire = if per_codec { per::object::encode_pdu(&g2) } else { ber::object::encode_pdu(&g2) }.unwrap();
+            let g1 = if per_codec {
+                per::object::decode_pdu::<GroupHolderV1::GroupHolderV1>(&wire).ok()
+            } else {
+                ber::object::decode_pdu::<GroupHolderV1::GroupHolderV1>(&wire).ok()
+            };
+            let c = if per_codec { "PER" } else { "BER" };
+            let k = if with_k { "present" } else { "absent" };
+            check(&format!("group [{c}, k {k}]: v1 decodes, m holds the unknown alternative"),
+                  g1.as_ref().is_some_and(|g| holds_unknown(&g.m) && g.k.is_some() == with_k), f);
+            if let Some(g1) = &g1 {
+                check("  ...BER, PER, XER and JER encode all fail",
+                      ber::object::encode_pdu(g1).is_err() && per::object::encode_pdu(g1).is_err()
+                          && xer::object::encode_pdu(g1).is_err() && jer::object::encode_pdu(g1).is_err(), f);
+            }
+        }
+    }
 }
 
 fn main() {

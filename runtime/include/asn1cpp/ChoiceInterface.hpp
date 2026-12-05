@@ -155,19 +155,47 @@ inline std::string choice_unknown_encode_error(const char* type_name, const Choi
            (ext.origin == ChoiceUnknownExtension::Origin::Ber ? "BER" : "PER") + ", has no " + codec + " encoding";
 }
 
+/// @brief Whether member \p i is declared without OPTIONAL/DEFAULT inside an
+///        extension addition group (X.680 §24.12). Walks the unit table,
+///        which starts at \c ext_at; reached only for a member holding a
+///        CHOICE alternative of a newer schema version.
+/// @param spec  The SEQUENCE/SET table.
+/// @param i     Member index.
+/// @return True for a mandatory group member.
+inline bool mandatory_group_member(const SequenceSpec& spec, int i) {
+    if (spec.ext_unit_count <= 0 || spec.ext_at < 0 || i < spec.ext_at || spec.group_member_optional[i])
+        return false;
+    int begin = spec.ext_at;
+    for (int u = 0; u < spec.ext_unit_count; ++u) {
+        int end = spec.ext_unit_end[u];
+        if (i >= begin && i < end) return spec.ext_unit_group[u];
+        begin = end;
+    }
+    return false;
+}
+
 /// @brief Whether an encoder writes OPTIONAL, DEFAULT or extension member
-///        \p mbr of \p owner: it is present, and is not a CHOICE holding an
+///        \p i of \p owner: it is present, and is not a CHOICE holding an
 ///        alternative of a newer schema version. Such an alternative is
 ///        an unsupported extension (X.680 §52.1), so encoders leave the member out;
-///        where the CHOICE is mandatory its own encoder fails instead.
-/// @param mbr    Member descriptor with \c optional set.
+///        where the CHOICE is mandatory its own encoder fails instead. A
+///        mandatory member of an extension addition group counts as
+///        mandatory: a present group carries all of them (X.680 §24.12), so
+///        it is reported as written and its CHOICE encoder fails the encode
+///        rather than a partial group being written.
+/// @param spec   The SEQUENCE/SET table.
+/// @param i      Member index (its descriptor has \c optional set).
 /// @param owner  The SEQUENCE/SET value holding it.
-inline bool optional_member_encoded(const MemberDescriptor& mbr, const Asn1Object* owner) {
+/// @return True when the encoder writes the member.
+inline bool optional_member_encoded(const SequenceSpec& spec, int i, const Asn1Object* owner) {
+    const MemberDescriptor& mbr = spec.members[i];
     if (!mbr.optional_ops.is_present(owner)) return false;
     const TypeDescriptor* t = mbr.type_descriptor;
     if (!t || !t->choice_spec || t->choice_spec->ext_at < 0) return true;
-    return !static_cast<const ChoiceInterface*>(mbr.optional_ops.member_ptr(owner, mbr.offset))
-                ->has_unknown_extension();
+    if (!static_cast<const ChoiceInterface*>(mbr.optional_ops.member_ptr(owner, mbr.offset))
+             ->has_unknown_extension())
+        return true;
+    return mandatory_group_member(spec, i);
 }
 
 // Single-type-param accessor template: replaces per-alternative _get_mut_T_alt /

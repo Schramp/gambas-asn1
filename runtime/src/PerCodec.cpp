@@ -1201,7 +1201,12 @@ public:
     ///        presence bitmap, root members, then the extension additions
     ///        as open types. Presence comes from optional_member_encoded, so
     ///        a member holding a CHOICE alternative of a newer schema version
-    ///        is absent in the bitmaps and the member list alike.
+    ///        is absent in the bitmaps and the member list alike. As a
+    ///        mandatory member of a present extension addition group it
+    ///        fails the encode instead (optional_member_encoded).
+    /// @param stream  Output stream; marked failed as described.
+    /// @param def     The SEQUENCE/SET type.
+    /// @param src     The value to write.
     void encode(const PerCodec& codec, PerEncodeStream& stream,
                 const TypeDescriptor& def, const Asn1Object* src) const override {
         const auto& spec = *def.sequence_spec;
@@ -1212,7 +1217,7 @@ public:
         bool has_ext = false;
         if (spec.ext_at >= 0) {
             for (int i = root_end; i < spec.count; ++i) {
-                if (optional_member_encoded(spec.members[i], src)) { has_ext = true; break; }
+                if (optional_member_encoded(spec, i, src)) { has_ext = true; break; }
             }
             stream.put_bits(has_ext ? 1 : 0, 1, "SEQ.ext");
         }
@@ -1221,14 +1226,14 @@ public:
             if (!mbr.optional) continue;
             bool suppress = mbr.has_default && mbr.is_default_equal &&
                            mbr.is_default_equal(src);
-            bool present = optional_member_encoded(mbr, src) && !suppress;
+            bool present = optional_member_encoded(spec, i, src) && !suppress;
             stream.put_bits(present ? 1 : 0, 1, "SEQ.preamble");
         }
         IEncodeStream& es = stream;
         for (int i = 0; i < root_end; ++i) {
             const auto& mbr = spec.members[i];
             if (!mbr.type_descriptor) continue;
-            if (mbr.optional && !optional_member_encoded(mbr, src)) continue;
+            if (mbr.optional && !optional_member_encoded(spec, i, src)) continue;
             if (mbr.has_default && mbr.is_default_equal &&
                 mbr.is_default_equal(src)) continue;
             const Asn1Object* mptr = mbr.optional_ops.member_ptr(src, mbr.offset);
@@ -1269,7 +1274,7 @@ public:
         bool is_group(int u) const { return spec.ext_unit_count > 0 && spec.ext_unit_group[u]; }
         bool present(int u, const Asn1Object* src) const {
             for (int i = begin(u); i < end(u); ++i)
-                if (optional_member_encoded(spec.members[i], src)) return true;
+                if (optional_member_encoded(spec, i, src)) return true;
             return false;
         }
     };
@@ -1285,11 +1290,11 @@ public:
         PerEncodeStream gs{tmp};
         for (int i = begin; i < end; ++i)
             if (spec.group_member_optional[i])
-                gs.put_bits(optional_member_encoded(spec.members[i], src) ? 1 : 0, 1, "GROUP.bitmap");
+                gs.put_bits(optional_member_encoded(spec, i, src) ? 1 : 0, 1, "GROUP.bitmap");
         IEncodeStream& es = gs;
         for (int i = begin; i < end; ++i) {
             const auto& mbr = spec.members[i];
-            if (!optional_member_encoded(mbr, src)) {
+            if (!optional_member_encoded(spec, i, src)) {
                 // X.680 §24.12: a present group carries all its mandatory members.
                 if (!spec.group_member_optional[i]) stream.set_encode_failed("extension group member absent");
                 continue;
