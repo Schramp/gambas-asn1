@@ -1235,6 +1235,12 @@ struct SequenceJerHandler final : IJerTypeHandler {
 
 // CHOICE → json: {"alternativeName": value} (X.697 §11)
 struct ChoiceJerHandler final : IJerTypeHandler {
+    /// @brief Write a CHOICE as a one-member object naming the selected
+    ///        alternative (X.697 §11). A CHOICE with nothing selected fails
+    ///        the encode; one holding an alternative of a newer schema
+    ///        version fails with choice_unknown_encode_error: it is an
+    ///        unsupported extension, kept for inspection, which no encoder
+    ///        writes (X.680 §52.1).
     void encode(const JerCodec& codec, JerEncodeStream& s,
                 const TypeDescriptor& def, const Asn1Object* src) const override {
         auto& os = s.os();

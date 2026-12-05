@@ -701,7 +701,10 @@ static bool xer_value_list_element(const TypeDescriptor& edef) {
 struct SeqOfXerHandler final : IXerTypeHandler {
     /// @brief Write a SEQUENCE OF / SET OF as \c <name> + its elements +
     ///        \c </name>: an XMLDelimitedItemList (one element per line), or
-    ///        for BOOLEAN/ENUMERATED/NULL elements an XMLValueList.
+    ///        for BOOLEAN/ENUMERATED/NULL elements an XMLValueList. An
+    ///        ENUMERATED element holding an item of a newer schema version
+    ///        has no identifier to write and fails the encode (X.680 §52.1:
+    ///        kept for inspection only).
     /// @see X.680 §25.3-§25.11, X.693 §9.3.
     void encode(const XerCodec& codec, XerEncodeStream& s,
                 const TypeDescriptor& def, const Asn1Object* src) const override {
@@ -734,6 +737,12 @@ struct SeqOfXerHandler final : IXerTypeHandler {
             os << s.indent() << "</" << def.name << ">\n";
         }
     }
+    /// @brief Read a SEQUENCE OF / SET OF written by encode(): an
+    ///        XMLDelimitedItemList, or an XMLValueList for BOOLEAN /
+    ///        ENUMERATED / NULL elements (X.693 §9.3). An ENUMERATED element
+    ///        whose identifier the type does not define is kept as an unknown
+    ///        item when the type is extensible (X.680 §52.1, X.693 §8.6.4),
+    ///        and is an error otherwise.
     DecodeResult decode(const XerCodec& codec, XerDecodeStream& s,
                         const TypeDescriptor& def, Asn1Object* dest) const override {
         {
@@ -1033,6 +1042,12 @@ struct SequenceXerHandler final : IXerTypeHandler {
 };
 
 struct ChoiceXerHandler final : IXerTypeHandler {
+    /// @brief Write a CHOICE as its selected alternative's element inside
+    ///        \c <name> (X.693 §9.3, X.680 §29). A CHOICE with nothing
+    ///        selected fails the encode; one holding an alternative of a
+    ///        newer schema version fails with choice_unknown_encode_error:
+    ///        it is an unsupported extension, kept for inspection, which no
+    ///        encoder writes (X.680 §52.1).
     void encode(const XerCodec& codec, XerEncodeStream& s,
                 const TypeDescriptor& def, const Asn1Object* src) const override {
         auto& os = s.os();
