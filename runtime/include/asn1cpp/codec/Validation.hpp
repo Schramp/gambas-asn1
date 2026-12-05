@@ -17,7 +17,6 @@
 // assert that intentionally-invalid encodes triggered validate-fail without
 // scraping stderr.
 
-#include "UnknownContent.hpp"
 #include <string>
 #include <vector>
 #include <cstdint>
@@ -227,34 +226,6 @@ inline void validate_on_decode(const char* codec_tag, const TypeDescriptor& def,
 #else
     (void)codec_tag; (void)def; (void)dest;
 #endif
-}
-
-/// @brief Store a decoded ENUMERATED number, looking it up among the items once.
-///
-/// An item is stored as is. An extensible type keeps any other number as an
-/// unknown item of a newer schema version (X.680 §52.1), which is no
-/// violation. A non-extensible type stores it too and reports the violation
-/// here, in place of validate_on_decode's check (which skips ENUMERATED).
-/// Used by the decoders that read a number: BER (X.690 §8.4) and the JER
-/// bare-number form.
-/// @param codec_tag  Short codec name for the trace line.
-/// @param def        The ENUMERATED type (def.enum_spec non-null).
-/// @param ev         Destination value.
-/// @param v          Decoded number.
-inline void store_decoded_enum(const char* codec_tag, const TypeDescriptor& def,
-                               EnumValue& ev, long v) {
-    if (def.enum_spec->validate(v) == 0) {
-        ev.set(v);
-    } else if (def.enum_spec->extensible) {
-        detail::UnknownContent::set_value(ev, v);
-    } else {
-        ev.set(v);
-#if defined(ASN1CPP_VALIDATE) && defined(ASN1CPP_VALIDATE_ON_DECODE)
-        if (!(debug_flags() & DBG_NO_VALIDATE)) report_decode_violation(codec_tag, def, 1);
-#else
-        (void)codec_tag;
-#endif
-    }
 }
 
 // Encode wrapper that reports whether any validate-fail occurred during this

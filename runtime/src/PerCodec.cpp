@@ -1,4 +1,4 @@
-#include <asn1cpp/codec/UnknownContent.hpp>
+#include "RuntimeAccess.hpp"
 #include <cassert>
 #include <algorithm>
 #include <bit>
@@ -1014,7 +1014,7 @@ public:
             if (*idx >= static_cast<uint64_t>(rcount))
                 return decode_err(DecodeError("PER: ENUM index out of range"));
             // entries sorted by value; ordinal = sorted position (matches asn1c)
-            static_cast<EnumValue*>(dest)->set(spec.entries[*idx].value);
+            detail::RuntimeAccess::set_item(*static_cast<EnumValue*>(dest), spec.entries[*idx].value);
             return decode_ok();
         } else {
             auto ord = get_nsnn(stream);
@@ -1022,10 +1022,10 @@ public:
             // Compare before adding: the ordinal is any value up to INT_MAX
             // (X.691 §11.6 sets no limit), so root count + ordinal can overflow.
             if (*ord >= spec.count - rcount) {
-                detail::UnknownContent::set_ordinal(*static_cast<EnumValue*>(dest), *ord);
+                detail::RuntimeAccess::set_ordinal(*static_cast<EnumValue*>(dest), *ord);
                 return decode_ok();
             }
-            static_cast<EnumValue*>(dest)->set(spec.entries[rcount + *ord].value);
+            detail::RuntimeAccess::set_item(*static_cast<EnumValue*>(dest), spec.entries[rcount + *ord].value);
             return decode_ok();
         }
     }
@@ -1547,7 +1547,7 @@ public:
             // open-type octets for inspection (X.680 §52.1, X.691 §23.8).
             auto bytes = PerCodec::take_ext(stream);
             if (!bytes) return decode_err(bytes.error());
-            detail::UnknownContent::set_per(*ch, *ext_idx_r, *bytes);
+            detail::RuntimeAccess::set_per(*ch, *ext_idx_r, *bytes);
             return decode_ok();
         }
     }

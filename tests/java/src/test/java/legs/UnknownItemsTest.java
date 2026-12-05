@@ -115,6 +115,10 @@ class UnknownItemsTest {
     @Test
     void unknownContentIsCreatedByTheDecodersOnly() {
         assertThrows(UnsupportedOperationException.class, () -> EnumUnknown.ofValue(10));
+        ColorV1 c = new ColorV1();
+        assertThrows(UnsupportedOperationException.class, () -> EnumUnknown.setNumber(c, ColorV1.ENUM_SPEC, 10));
+        assertNull(c.unknown());
+        assertTrue(EnumUnknown.setNumber(c, ColorV1.ENUM_SPEC, 2));
         assertThrows(UnsupportedOperationException.class, () -> Asn1Choice.UnknownExtension.per(1, new byte[0]));
     }
 

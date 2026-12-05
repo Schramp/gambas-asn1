@@ -332,7 +332,9 @@ String types — `UTF8String`, `PrintableString`, `IA5String`, `VisibleString`,
 
 A generated ENUMERATED type `E` derives from `asn1::EnumValue` and holds its items
 as a plain inner `enum E::Enm`, so `E::item` names a value. `present()` returns the
-`Enm` value and `value()` the number. Two values compare with `==` and `!=`, and a
+`Enm` value and `value()` the number. `set(long n)` stores item `n` and
+returns `true`; a number that is no item is refused (`false`, value
+unchanged), as in Rust (`enum_set`) and Java (`enumSet`). Two values compare with `==` and `!=`, and a
 value compares with an item in either operand order (`v == E::item`,
 `E::item != v`). These are plain C++20 comparisons: there is one `operator==`
 per shape and `!=` and the reversed order are rewritten from it, so clang's
@@ -354,14 +356,20 @@ part of the item, and the C++ value records which (`unknown_kind()`):
 | XER, JER | the item's name (`<magenta/>`, `"magenta"`) | `Unknown::Identifier` | 0 (the name is not kept) |
 
 `is_unknown()` is true for all of them, and `v == E::item` is false for every
-item, so test `is_unknown()` before treating `value()` as an item. Assigning
-an item (`v = E::item`, `set()`) clears the state. Validation does not count
-an unknown item as a violation.
+item. `present()` returns the extra enumerator `E::UnknownItem` (only an
+extensible type has it), so a `switch (v.present())` never takes an item's
+branch for an unknown item; `v == E::UnknownItem` tests for one. Test
+`is_unknown()` before treating `value()` as an item. Assigning an item
+(`v = E::item`, `set()`) clears the state. Validation does not count an
+unknown item as a violation.
 
 Such an item is an **unsupported extension**: the decoders keep it as the
 bits they read and flag it, for inspection only. No encoder
 writes it, not even the codec it came from, and the application has no API
-to set one. Passing newer-schema content on through an application built
+to set one: `set(long)` takes items only, and the setters the decoders use
+are in a runtime-private header that is not installed. A number of an
+extensible type that is no item, stored by casting it to `E::Enm`, fails
+every encode too, since it would be read back as an unknown item. Passing newer-schema content on through an application built
 from an older schema is not supported: rebuild the application from the
 newer schema. Every encode of it fails (`encode_failed()`), with a reason
 traced under `ASN1CPP_DEBUG` (`0x08` PER, `0x10` BER, `0x04` XER/JER):
@@ -389,7 +397,8 @@ items`, and XER fails with the same message (BASIC-XER names an item, X.693
 **Rust.** A generated extensible enum has one more variant,
 `Unknown(asn1cpp_wire::spec::enumerated::EnumUnknown)`. `EnumUnknown` is
 opaque: `kind()` is `EnumUnknownKind::Value`, `Ordinal` or `Identifier` and
-`raw()` the number, ordinal or 0. It has no public constructor, so only the
+`raw()` the number, ordinal or 0. It has no public constructor and the
+decoder step that stores a number as one is crate-private, so only the
 decoders create one; every encode of it fails with the same messages as C++
 (`Err(EncodeError)`), and XER also fails a number that is no item. No item
 can be named `Unknown`: ASN.1 identifiers begin with a lowercase letter
@@ -410,9 +419,10 @@ kept for inspection only: every encode
 of them throws `EncodeException` with the same messages (a member holding
 the CHOICE is left out where it is OPTIONAL, DEFAULT or an extension
 addition). A non-extensible Java ENUMERATED holds items only (`enumSet`
-refuses any other number), so its XER form always exists. Their factories are
-public only because the decoders live in other packages; called from
-outside the runtime they throw
+refuses any other number), so its XER form always exists. Their factories, and `EnumUnknown.setNumber` (the decoders' step that
+stores a number, an unknown one included), are
+public only because the decoders live in other packages; asked to create
+unknown content from outside the runtime they throw
 `UnsupportedOperationException: EnumUnknown.ofValue: content of a newer schema version is created by the decoders only`.
 
 ### REAL values

@@ -5,7 +5,7 @@
 
 namespace asn1 {
 
-namespace detail { struct UnknownContent; }
+namespace detail { struct RuntimeAccess; }
 
 /// @brief Base class for all generated ENUMERATED types.
 ///
@@ -18,7 +18,7 @@ namespace detail { struct UnknownContent; }
 ///
 /// | State        | Set by                       | \c value() holds         |
 /// |--------------|------------------------------|--------------------------|
-/// | Known        | \c set(), the generated API  | the item's value         |
+/// | Known        | the generated \c set() / \c Enm API | the item's value  |
 /// | UnknownValue | BER decode                   | the number on the wire   |
 /// | UnknownOrdinal | PER decode (X.691 §14)     | the extension ordinal    |
 /// | UnknownIdentifier | XER/JER decode (X.693 §8.6.4) | 0 (the name is not kept) |
@@ -26,8 +26,11 @@ namespace detail { struct UnknownContent; }
 /// An unknown item is an unsupported extension, kept as read for inspection
 /// only: no encoder writes it, in any codec (an
 /// application relaying it needs the newer schema), and only the decoders
-/// can set it. Check \c is_unknown() before reading \c value() as one of
-/// the items.
+/// can set it. The generated \c set(long) takes items only, and the encoders
+/// refuse a number of an extensible type that is no item. Check
+/// \c is_unknown() before reading \c value() as one of the items; the
+/// generated \c present() of an extensible type returns \c UnknownItem for
+/// an unknown item.
 class EnumValue : public Asn1Object {
 public:
     /// @brief Which kind of item the value holds (see the class table).
@@ -37,11 +40,15 @@ protected:
     long    value_   = 0;
     Unknown unknown_ = Unknown::None;
 
+    /// @brief Store \p v as a known item without looking it up. The generated
+    ///        class calls it for an \c Enm constant and from its checked
+    ///        \c set(long); the runtime reaches it through detail::RuntimeAccess.
+    /// @param v  The item's value.
+    void set_item(long v) { value_ = v; unknown_ = Unknown::None; }
+
 public:
     /// @brief The item's value, or for an unknown item what the class table lists.
     long value() const { return value_; }
-    /// @brief Store a known item's value.
-    void set(long v)   { value_ = v; unknown_ = Unknown::None; }
 
     /// @brief True when the value is an item this schema version does not define.
     bool    is_unknown() const   { return unknown_ != Unknown::None; }
@@ -59,7 +66,7 @@ public:
     }
 
 private:
-    friend struct detail::UnknownContent;
+    friend struct detail::RuntimeAccess;
 
     /// @brief Store a value not among the items, read from BER or as a JER number.
     void set_unknown_value(long v)        { value_ = v; unknown_ = Unknown::Value; }

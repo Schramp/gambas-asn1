@@ -201,7 +201,8 @@ static void test_xer_gaps() {
     // names an item (X.693 §9.3), so the encode fails.
     {
         HasEnum he{};
-        he.kind.set(99);
+        check("ENUMERATED set(99) refuses a non-item", !he.kind.set(99));
+        he.kind = static_cast<SimpleEnum::Enm>(99);
         std::ostringstream o;
         XerEncodeStream s{o};
         XerCodec::instance().encode(s, HasEnum::asn_DEF, &he);

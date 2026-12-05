@@ -1,6 +1,7 @@
 #include <asn1cpp/codec/RandomFiller.hpp>
 #include <asn1cpp/ChoiceInterface.hpp>
 #include <asn1cpp/EnumValue.hpp>
+#include "RuntimeAccess.hpp"
 #include <asn1cpp/codec/Alphabets.hpp>
 #include <asn1cpp/Validate.hpp>
 #include <algorithm>
@@ -424,7 +425,7 @@ void RandomFiller::fill_enum(Asn1Object* obj, const EnumSpec& spec) {
     long v = (spec.per_value_order && spec.root_count > 0)
                  ? spec.per_value_order[idx]
                  : spec.entries[idx].value;
-    static_cast<EnumValue*>(obj)->set(v);
+    detail::RuntimeAccess::set_item(*static_cast<EnumValue*>(obj), v);
 }
 
 // ---------------------------------------------------------------------------
