@@ -362,8 +362,12 @@ pub trait Asn1Pdu: AsMemberRef + Default {
 ///        a CHOICE alternative of a newer schema version. Such an
 ///        alternative is an unsupported extension (X.680 §52.1), so encoders leave the
 ///        member out; where the CHOICE is mandatory its own encoder fails.
+///        A mandatory member of an extension addition group counts as
+///        mandatory: a present group carries all of them (X.680 §24.12), so
+///        the encode fails rather than writing a partial group.
 /// @param obj  The SEQUENCE/SET.
 /// @param i    Member index.
+/// @return The member, or `MemberRef::Absent` where the encoder leaves it out.
 pub(crate) fn encoded_member(obj: &dyn Asn1Seq, i: usize) -> MemberRef<'_> {
     let member = obj.get_member(i);
     let spec = obj.spec();
@@ -371,12 +375,33 @@ pub(crate) fn encoded_member(obj: &dyn Asn1Seq, i: usize) -> MemberRef<'_> {
     let omittable = m.optional || m.has_default || (spec.ext_at >= 0 && i >= spec.ext_at as usize);
     if omittable {
         if let MemberRef::Choice(c) = &member {
-            if c.extract_unknown_extension().is_some() {
+            if c.extract_unknown_extension().is_some() && !mandatory_group_member(spec, i) {
                 return MemberRef::Absent;
             }
         }
     }
     member
+}
+
+/// @brief Whether member `i` is declared without OPTIONAL/DEFAULT inside an
+///        extension addition group (X.680 §24.12). Walks the `ext_units`
+///        table, which starts at `ext_at`; only reached for an extension
+///        member of a type that has groups.
+/// @param spec  The SEQUENCE/SET table.
+/// @param i     Member index.
+/// @return True for a mandatory group member.
+fn mandatory_group_member(spec: &SequenceSpec, i: usize) -> bool {
+    if spec.ext_units.is_empty() || spec.ext_at < 0 || spec.group_member_optional.get(i).copied().unwrap_or(true) {
+        return false;
+    }
+    let mut begin = spec.ext_at as usize;
+    for u in spec.ext_units {
+        if i >= begin && i < u.end {
+            return u.group;
+        }
+        begin = u.end;
+    }
+    false
 }
 
 /// @brief Encode error for a CHOICE with no known alternative to write:

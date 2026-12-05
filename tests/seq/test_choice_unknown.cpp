@@ -23,6 +23,8 @@
 #include "ListV2.hpp"
 #include "ExtHolderV1.hpp"
 #include "ExtHolderV2.hpp"
+#include "GroupHolderV1.hpp"
+#include "GroupHolderV2.hpp"
 
 using namespace asn1;
 static int failures = 0;
@@ -187,6 +189,34 @@ static void test_positions() {
         bool ok2 = per ? per_dec(out, ExtHolderV2::asn_DEF, &back) : ber_dec(out, ExtHolderV2::asn_DEF, &back);
         check("  ...encode succeeds with m left out", !failed && ok2 && !back.m && back.n.value() == 7);
     }
+
+    // X.680 §24.12: a present group carries its mandatory members, and the
+    // unknown alternative has no encoding, so every encoder fails; none
+    // writes a partial group or drops the group.
+    for (bool with_k : {false, true}) {
+        GroupHolderV2 g2;
+        g2.n = Integer{7};
+        g2.m = std::make_unique<MsgV2>(v2_d());
+        if (with_k) g2.k = std::make_unique<Integer>(5);
+        for (bool per : {false, true}) {
+            auto wire = per ? per_enc(GroupHolderV2::asn_DEF, &g2) : ber_enc(GroupHolderV2::asn_DEF, &g2);
+            GroupHolderV1 g1;
+            bool ok = per ? per_dec(wire, GroupHolderV1::asn_DEF, &g1) : ber_dec(wire, GroupHolderV1::asn_DEF, &g1);
+            printf("  [%s, k %s]\n", per ? "PER" : "BER", with_k ? "present" : "absent");
+            check("  group: v1 decodes, m holds the unknown alternative",
+                  ok && g1.m && g1.m->unknown_extension() && (with_k == bool(g1.k)));
+            bool f_ber = false, f_per = false, f_xer = false, f_jer = false;
+            ber_enc(GroupHolderV1::asn_DEF, &g1, &f_ber);
+            per_enc(GroupHolderV1::asn_DEF, &g1, &f_per);
+            xer_enc(GroupHolderV1::asn_DEF, &g1, &f_xer);
+            jer_enc(GroupHolderV1::asn_DEF, &g1, &f_jer);
+            check("  ...BER, PER, XER and JER encode all fail", f_ber && f_per && f_xer && f_jer);
+        }
+    }
+    GroupHolderV1 none;
+    none.n = Integer{7};
+    ber_enc(GroupHolderV1::asn_DEF, &none, &failed);
+    check("  group absent: BER encode succeeds", !failed);
 }
 
 int main() {

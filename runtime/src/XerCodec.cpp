@@ -643,8 +643,7 @@ static const char* xer_enum_identifier(XerEncodeStream& s, const TypeDescriptor&
         if (spec.entries[mid].value == v) return spec.entries[mid].name;
         if (spec.entries[mid].value < v) lo = mid + 1; else hi = mid - 1;
     }
-    s.set_encode_failed((std::string("ENUMERATED ") + def.name + ": value " + std::to_string(v) +
-                         " is not one of its items").c_str());
+    s.set_encode_failed(enum_not_item_encode_error(def.name, v).c_str());
     return nullptr;
 }
 
@@ -917,7 +916,12 @@ struct ContainedXer {
 struct SequenceXerHandler final : IXerTypeHandler {
     /// @brief Encode a SEQUENCE/SET as an element per present member
     ///        (X.693 §9.3); a member holding a CHOICE alternative of a newer
-    ///        schema version is left out (optional_member_encoded).
+    ///        schema version is left out (optional_member_encoded); as a
+    ///        mandatory member of a present extension addition group it
+    ///        fails the encode (optional_member_encoded).
+    /// @param s    Output stream; marked failed as described.
+    /// @param def  The SEQUENCE/SET type.
+    /// @param src  The value to write.
     void encode(const XerCodec& codec, XerEncodeStream& s,
                 const TypeDescriptor& def, const Asn1Object* src) const override {
         auto& os = s.os();
@@ -926,7 +930,7 @@ struct SequenceXerHandler final : IXerTypeHandler {
         for (int i = 0; i < spec.count; ++i) {
             const auto& mbr = spec.members[i];
             if (!mbr.type_descriptor) continue;
-            if (mbr.optional && !optional_member_encoded(mbr, src)) continue;
+            if (mbr.optional && !optional_member_encoded(spec, i, src)) continue;
             any_present = true;
             break;
         }
@@ -944,7 +948,7 @@ struct SequenceXerHandler final : IXerTypeHandler {
             if (contained) ++cnext;
             const auto& mbr = spec.members[i];
             if (!mbr.type_descriptor) continue;
-            if (mbr.optional && !optional_member_encoded(mbr, src)) continue;
+            if (mbr.optional && !optional_member_encoded(spec, i, src)) continue;
             const Asn1Object* mptr = mbr.optional_ops.member_ptr(src, mbr.offset);
             TypeDescriptor mdef = *mbr.type_descriptor;
             mdef.name = mbr.name;

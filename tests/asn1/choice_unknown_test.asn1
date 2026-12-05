@@ -1,14 +1,16 @@
 -- Two versions of one extensible CHOICE: an alternative a version-2 sender
 -- encodes reaches a version-1 decoder, which keeps it for inspection but
 -- never encodes it (X.680 §52.1: unsupported extensions are kept only for inspection). The
--- Holder/Mandatory/List/ExtHolder types place the CHOICE where an encoder
--- may leave it out (OPTIONAL, extension addition) and where it may not.
+-- Holder/Mandatory/List/ExtHolder/GroupHolder types place the CHOICE where
+-- an encoder may leave it out (OPTIONAL, extension addition) and where it
+-- may not (mandatory, or mandatory inside an extension addition group).
 ChoiceUnknownV1 DEFINITIONS AUTOMATIC TAGS ::= BEGIN
     MsgV1 ::= CHOICE { a INTEGER, b BOOLEAN, ... }
     HolderV1    ::= SEQUENCE { m MsgV1 OPTIONAL, n INTEGER }
     MandatoryV1 ::= SEQUENCE { m MsgV1, n INTEGER }
     ListV1      ::= SEQUENCE OF MsgV1
     ExtHolderV1 ::= SEQUENCE { n INTEGER, ..., m MsgV1 }
+    GroupHolderV1 ::= SEQUENCE { n INTEGER, ..., [[ m MsgV1, k INTEGER OPTIONAL ]] }
 END
 
 ChoiceUnknownV2 DEFINITIONS AUTOMATIC TAGS ::= BEGIN
@@ -17,4 +19,5 @@ ChoiceUnknownV2 DEFINITIONS AUTOMATIC TAGS ::= BEGIN
     MandatoryV2 ::= SEQUENCE { m MsgV2, n INTEGER }
     ListV2      ::= SEQUENCE OF MsgV2
     ExtHolderV2 ::= SEQUENCE { n INTEGER, ..., m MsgV2 }
+    GroupHolderV2 ::= SEQUENCE { n INTEGER, ..., [[ m MsgV2, k INTEGER OPTIONAL ]] }
 END

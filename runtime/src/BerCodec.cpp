@@ -845,16 +845,19 @@ struct EnumeratedBerHandler final : IBerTypeHandler {
     constexpr EnumeratedBerHandler() : IBerTypeHandler(BerForm::Primitive) {}
     /// @brief Encode an ENUMERATED as its number (X.690 §8.4). An unknown
     ///        item of a newer schema version is an unsupported extension (X.680 §52.1) and
-    ///        fails the encode, and so does a number of an extensible type
-    ///        that is no item (it would be read back as such an item).
-    /// @param w    Output writer; marked failed for an item of a newer schema version.
+    ///        fails the encode, and so does any number that is no item: of
+    ///        an extensible type it would be read back as such an item, of a
+    ///        non-extensible one it is no value of the type (asn1c fails it too).
+    /// @param w    Output writer; marked failed for a value that is no item.
     /// @param def  The ENUMERATED type (def.enum_spec non-null).
     /// @param src  The EnumValue to write.
     void encode(const BerCodec&, BerWriter& w,
                 const TypeDescriptor& def, const Asn1Object* src) const override {
         const auto& ev = *static_cast<const EnumValue*>(src);
-        if (ev.is_unknown() || (def.enum_spec->extensible && def.enum_spec->find(ev.value()) < 0)) {
-            w.set_encode_failed(enum_unknown_encode_error(def.name, ev, "BER").c_str());
+        if (ev.is_unknown() || def.enum_spec->find(ev.value()) < 0) {
+            w.set_encode_failed((ev.is_unknown() || def.enum_spec->extensible
+                                     ? enum_unknown_encode_error(def.name, ev, "BER")
+                                     : enum_not_item_encode_error(def.name, ev.value())).c_str());
             return;
         }
         long v = ev.value();
@@ -979,7 +982,11 @@ struct SequenceBerHandler final : IBerTypeHandler {
     ///        (X.690 §8.9/§8.11). An absent OPTIONAL member, a DEFAULT member
     ///        equal to its default, and a member holding a CHOICE alternative
     ///        of a newer schema version (an unsupported extension, optional_member_encoded)
-    ///        are left out.
+    ///        are left out. Such a CHOICE as a mandatory member of a present
+    ///        extension addition group fails the encode (optional_member_encoded).
+    /// @param w    Output writer; marked failed as described.
+    /// @param def  The SEQUENCE/SET type.
+    /// @param src  The value to write.
     void encode(const BerCodec& codec, BerWriter& w,
                 const TypeDescriptor& def, const Asn1Object* src) const override {
         const auto& spec = *def.sequence_spec;
@@ -987,7 +994,7 @@ struct SequenceBerHandler final : IBerTypeHandler {
             for (int i = 0; i < spec.count; ++i) {
                 const auto& mbr = spec.members[i];
                 if (!mbr.type_descriptor) continue;
-                if (mbr.optional && !optional_member_encoded(mbr, src)) {
+                if (mbr.optional && !optional_member_encoded(spec, i, src)) {
                     if (debug_flags() & DBG_BER_WRITE)
                         std::fprintf(stderr, "[BER-WRITE] %s.%s absent (optional)\n",
                                      def.name, mbr.name);

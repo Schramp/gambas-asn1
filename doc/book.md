@@ -387,12 +387,16 @@ yellow}`. A receiver built from the same schema converts it to JER as
 ENUMERATED { red, green, ..., cyan }` decodes it, with the last two items
 held as `Unknown::Value` 10 and 11, and fails the JER (or BER) encode.
 
-A non-extensible ENUMERATED is unchanged: BER and JER store a number outside
-the items as it is (validation counts it), and XER and JER reject an unknown
-identifier. Encoding such a number: BER writes it, JER writes it as a bare
-number, PER fails with `ENUMERATED <name>: value <n> is not one of its
-items`, and XER fails with the same message (BASIC-XER names an item, X.693
-§9.3; asn1c fails it too), standalone and inside a SEQUENCE OF.
+A non-extensible ENUMERATED keeps no unknown items: BER and JER decode store
+a number outside the items as it is (validation counts it), and XER and JER
+reject an unknown identifier. No encoder writes such a number: BER, PER, XER
+and JER all fail with the same message, standalone and inside a SEQUENCE OF
+(an ENUMERATED value is one of its items, X.680 §20; asn1c fails all four
+too):
+
+```
+ENUMERATED FixedColor: value 10 is not one of its items
+```
 
 **Rust.** A generated extensible enum has one more variant,
 `Unknown(asn1cpp_wire::spec::enumerated::EnumUnknown)`. `EnumUnknown` is
@@ -1507,8 +1511,11 @@ Causes of a per-record error:
   of a newer schema version"): no encoder writes it and there is no API to
   set one. Where the CHOICE is an OPTIONAL or DEFAULT member or a SEQUENCE
   extension addition, every encoder leaves that member out without an error.
-  Anywhere else (a mandatory member, a SEQUENCE OF element, the top-level
-  value) the encode fails, e.g.
+  Anywhere else (a mandatory member, a member declared without OPTIONAL
+  inside a present extension addition group `[[ ... ]]`, a SEQUENCE OF
+  element, the top-level value) the encode fails, as in asn1c: a present
+  group carries all its mandatory members (X.680 §24.12), so no encoder
+  writes a partial group or drops the group. E.g.
   `CHOICE MsgV1: extension alternative of a newer schema version, read from BER, has no BER encoding`.
   A Rust extensible CHOICE keeps such an alternative the same way, in its
   `UnknownExtension(asn1cpp_wire::spec::choice::UnknownExtension)` variant
