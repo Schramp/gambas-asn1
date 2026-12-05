@@ -10,7 +10,7 @@
 
 namespace asn1 {
 
-namespace detail { struct UnknownContent; }
+namespace detail { struct RuntimeAccess; }
 
 /// @brief View of an alternative of an extensible CHOICE that this schema
 ///        version does not define, kept as the codec carried it for
@@ -102,7 +102,7 @@ public:
     }
 
 private:
-    friend struct detail::UnknownContent;
+    friend struct detail::RuntimeAccess;
 
     /// @brief Select nothing and keep a BER alternative of a newer schema
     ///        version: its tag and contents octets (X.680 §52.1, X.690 §8.1).

@@ -148,10 +148,45 @@ static void test_text() {
           && p.size() == 2 && p[1].is_unknown());
 }
 
+static void test_app_api() {
+    printf("\n── Application API: no way to make or mistake an unknown item ───\n");
+    ColorV2 v2{ColorV2::yellow};                       // extension ordinal 2
+    ColorV1 v1{};
+    per_dec(per_enc(ColorV2::asn_DEF, &v2), ColorV1::asn_DEF, &v1);
+    check("PER unknown ordinal: present() is UnknownItem, not cyan",
+          v1.present() == ColorV1::UnknownItem && v1.present() != ColorV1::cyan);
+    check("  ...== UnknownItem", v1 == ColorV1::UnknownItem && !(v1 == ColorV1::cyan));
+    ColorV1 x{};
+    xer_dec("<ColorV1><yellow/></ColorV1>", ColorV1::asn_DEF, &x);
+    check("XER unknown identifier: present() is UnknownItem, not red",
+          x.present() == ColorV1::UnknownItem && x.present() != ColorV1::red);
+    ColorV1 known{ColorV1::green};
+    check("known item: present() and == unchanged",
+          known.present() == ColorV1::green && known == ColorV1::green && !(known == ColorV1::UnknownItem));
+
+    ColorV1 c{ColorV1::green};
+    check("set(10) refuses a number that is no item", !c.set(10) && c == ColorV1::green && !c.is_unknown());
+    check("set(2) takes item cyan", c.set(2) && c == ColorV1::cyan);
+    FixedColor f{};
+    check("non-extensible set(10) refuses too", !f.set(10));
+
+    ColorV1 cast{static_cast<ColorV1::Enm>(10)};       // bypasses set(long)
+    bool failed = false;
+    ber_enc(ColorV1::asn_DEF, &cast, &failed);
+    check("cast non-item: BER encode fails", failed);
+    jer_enc(ColorV1::asn_DEF, &cast, &failed);
+    check("  ...JER encode fails", failed);
+    per_enc(ColorV1::asn_DEF, &cast, &failed);
+    check("  ...PER encode fails", failed);
+    xer_enc(ColorV1::asn_DEF, &cast, &failed);
+    check("  ...XER encode fails", failed);
+}
+
 int main() {
     test_per();
     test_ber();
     test_text();
+    test_app_api();
     printf("\n");
     if (failures) { printf("  %d test(s) FAILED\n", failures); return 1; }
     printf("  All tests passed.\n");

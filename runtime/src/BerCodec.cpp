@@ -1,4 +1,4 @@
-#include <asn1cpp/codec/UnknownContent.hpp>
+#include "RuntimeAccess.hpp"
 #include <algorithm>
 #include <cassert>
 #include <cstdio>
@@ -845,11 +845,15 @@ struct EnumeratedBerHandler final : IBerTypeHandler {
     constexpr EnumeratedBerHandler() : IBerTypeHandler(BerForm::Primitive) {}
     /// @brief Encode an ENUMERATED as its number (X.690 §8.4). An unknown
     ///        item of a newer schema version is an unsupported extension (X.680 §52.1) and
-    ///        fails the encode.
+    ///        fails the encode, and so does a number of an extensible type
+    ///        that is no item (it would be read back as such an item).
+    /// @param w    Output writer; marked failed for an item of a newer schema version.
+    /// @param def  The ENUMERATED type (def.enum_spec non-null).
+    /// @param src  The EnumValue to write.
     void encode(const BerCodec&, BerWriter& w,
                 const TypeDescriptor& def, const Asn1Object* src) const override {
         const auto& ev = *static_cast<const EnumValue*>(src);
-        if (ev.is_unknown()) {
+        if (ev.is_unknown() || (def.enum_spec->extensible && def.enum_spec->find(ev.value()) < 0)) {
             w.set_encode_failed(enum_unknown_encode_error(def.name, ev, "BER").c_str());
             return;
         }
@@ -867,7 +871,7 @@ struct EnumeratedBerHandler final : IBerTypeHandler {
             return decode_err(DecodeError(std::string("wrong tag for ") + def.name));
         auto v = BerTraits<Integer>::decode_value(tlv->value);
         if (!v) return decode_err(v.error());
-        store_decoded_enum("BER", def, *static_cast<EnumValue*>(dest), static_cast<long>(v->value()));
+        detail::store_decoded_enum("BER", def, *static_cast<EnumValue*>(dest), static_cast<long>(v->value()));
         return decode_ok();
     }
     /// @brief Decode the ENUMERATED number from TLV contents already
@@ -878,7 +882,7 @@ struct EnumeratedBerHandler final : IBerTypeHandler {
         auto value = content.rest();
         auto v = BerTraits<Integer>::decode_value(value);
         if (!v) return decode_err(v.error());
-        store_decoded_enum("BER", def, *static_cast<EnumValue*>(dest), static_cast<long>(v->value()));
+        detail::store_decoded_enum("BER", def, *static_cast<EnumValue*>(dest), static_cast<long>(v->value()));
         return decode_ok();
     }
 };
@@ -1396,7 +1400,7 @@ struct ChoiceBerHandler final : IBerTypeHandler {
                     def.name, (int)peek.cls, peek.number);
             auto unknown = r.read_tlv();
             if (!unknown) return decode_err(unknown.error());
-            detail::UnknownContent::set_ber(*ch, unknown->tag, unknown->value);
+            detail::RuntimeAccess::set_ber(*ch, unknown->tag, unknown->value);
             return decode_ok();
         }
         if (debug_flags() & DBG_BER_CHOICE) {

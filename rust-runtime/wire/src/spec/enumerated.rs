@@ -120,7 +120,11 @@ pub fn unknown_encode_error(spec: &EnumSpec, u: EnumUnknown, codec: &str) -> cra
 
 /// @brief Decoder step for a number not among the items: an extensible
 ///        type keeps it as `EnumUnknown::Value`, any other type refuses it.
+///        Crate-private: only the BER and JER decoders create an unknown item.
+/// @param slot  Destination value.
+/// @param spec  The type's table.
+/// @param v     The decoded number.
 /// @return False when the slot refused the number.
-pub fn set_number(slot: &mut dyn crate::spec::object::EnumSlot, spec: &EnumSpec, v: i64) -> bool {
+pub(crate) fn set_number(slot: &mut dyn crate::spec::object::EnumSlot, spec: &EnumSpec, v: i64) -> bool {
     slot.enum_set(v) || (spec.extensible && slot.enum_set_unknown(EnumUnknown::of_value(v)))
 }

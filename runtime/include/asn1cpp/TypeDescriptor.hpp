@@ -39,12 +39,23 @@ struct EnumSpec {
     int              root_count;       ///< Number of root (non-extension) enumeration values.
     const long*      per_value_order;  ///< [root_count] values in definition order (PER).
 
-    /// @brief Return 0 if \p v is a known enumeration value (root or extension), else 1.
-    int64_t validate(long v) const {
-        for (int i = 0; i < count; ++i)
-            if (entries[i].value == v) return 0;
-        return 1;
+    /// @brief Find item \p v by binary search over the value-sorted entries.
+    /// @param v  The number to look up.
+    /// @return Its index in \c entries, or -1 when \p v is no item.
+    int find(long v) const {
+        int lo = 0, hi = count - 1;
+        while (lo <= hi) {
+            int mid = lo + (hi - lo) / 2;
+            if (entries[mid].value == v) return mid;
+            if (entries[mid].value < v) lo = mid + 1; else hi = mid - 1;
+        }
+        return -1;
     }
+
+    /// @brief Constraint check of an ENUMERATED number (X.680 §20).
+    /// @param v  The number.
+    /// @return 0 if \p v is an item (root or extension), else 1.
+    int64_t validate(long v) const { return find(v) >= 0 ? 0 : 1; }
 };
 
 /// @brief Portable offsetof for non-standard-layout types (SequenceBase<T> has virtual methods).
