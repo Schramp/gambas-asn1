@@ -937,9 +937,9 @@ struct AnyJerHandler final : IJerTypeHandler {
 struct EnumeratedJerHandler final : IJerTypeHandler {
     /// @brief Encode an ENUMERATED as its quoted identifier (X.697 §8.4).
     ///        An unknown item of a newer schema version is an unsupported
-    ///        extension (X.680 §52.1) and fails the encode, and so does a number
-    ///        of an extensible type that is no item; a number that is no item
-    ///        of a non-extensible type is written as a bare number.
+    ///        extension (X.680 §52.1) and fails the encode, and so does any
+    ///        number that is no item (X.697 writes an item's identifier;
+    ///        asn1c fails it too).
     /// @param s    Output stream; marked failed for an item of a newer schema version.
     /// @param def  The ENUMERATED type (def.enum_spec non-null).
     /// @param src  The EnumValue to write.
@@ -952,11 +952,9 @@ struct EnumeratedJerHandler final : IJerTypeHandler {
             s.os() << '"' << spec.entries[idx].name << '"';
             return;
         }
-        if (ev.is_unknown() || spec.extensible) {
-            s.set_encode_failed(enum_unknown_encode_error(def.name, ev, "JER").c_str());
-            return;
-        }
-        s.os() << ev.value();
+        s.set_encode_failed((ev.is_unknown() || spec.extensible
+                                 ? enum_unknown_encode_error(def.name, ev, "JER")
+                                 : enum_not_item_encode_error(def.name, ev.value())).c_str());
     }
     /// @brief Decode a quoted identifier, or the bare-number form; an unknown
     ///        identifier or number of an extensible type is kept as an

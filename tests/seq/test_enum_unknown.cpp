@@ -116,9 +116,9 @@ static void test_ber() {
     FixedColor f{};
     check("non-extensible keeps the number as today", ber_dec(wire, FixedColor::asn_DEF, &f) && !f.is_unknown());
     ber_enc(FixedColor::asn_DEF, &f, &failed);
-    check("  ...BER writes it back (constraint violation, counted)", !failed);
-    auto j = jer_enc(FixedColor::asn_DEF, &f, &failed);
-    check("  ...JER writes the bare number", !failed && j == "10");
+    check("  ...BER encode fails (no item, as asn1c)", failed);
+    jer_enc(FixedColor::asn_DEF, &f, &failed);
+    check("  ...JER encode fails (no item, as asn1c)", failed);
     xer_enc(FixedColor::asn_DEF, &f, &failed);
     check("  ...XER encode fails (no item to name)", failed);
     FixedPalette fp{};

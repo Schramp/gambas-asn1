@@ -845,16 +845,19 @@ struct EnumeratedBerHandler final : IBerTypeHandler {
     constexpr EnumeratedBerHandler() : IBerTypeHandler(BerForm::Primitive) {}
     /// @brief Encode an ENUMERATED as its number (X.690 §8.4). An unknown
     ///        item of a newer schema version is an unsupported extension (X.680 §52.1) and
-    ///        fails the encode, and so does a number of an extensible type
-    ///        that is no item (it would be read back as such an item).
-    /// @param w    Output writer; marked failed for an item of a newer schema version.
+    ///        fails the encode, and so does any number that is no item: of
+    ///        an extensible type it would be read back as such an item, of a
+    ///        non-extensible one it is no value of the type (asn1c fails it too).
+    /// @param w    Output writer; marked failed for a value that is no item.
     /// @param def  The ENUMERATED type (def.enum_spec non-null).
     /// @param src  The EnumValue to write.
     void encode(const BerCodec&, BerWriter& w,
                 const TypeDescriptor& def, const Asn1Object* src) const override {
         const auto& ev = *static_cast<const EnumValue*>(src);
-        if (ev.is_unknown() || (def.enum_spec->extensible && def.enum_spec->find(ev.value()) < 0)) {
-            w.set_encode_failed(enum_unknown_encode_error(def.name, ev, "BER").c_str());
+        if (ev.is_unknown() || def.enum_spec->find(ev.value()) < 0) {
+            w.set_encode_failed((ev.is_unknown() || def.enum_spec->extensible
+                                     ? enum_unknown_encode_error(def.name, ev, "BER")
+                                     : enum_not_item_encode_error(def.name, ev.value())).c_str());
             return;
         }
         long v = ev.value();

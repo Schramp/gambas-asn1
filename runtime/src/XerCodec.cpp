@@ -643,8 +643,7 @@ static const char* xer_enum_identifier(XerEncodeStream& s, const TypeDescriptor&
         if (spec.entries[mid].value == v) return spec.entries[mid].name;
         if (spec.entries[mid].value < v) lo = mid + 1; else hi = mid - 1;
     }
-    s.set_encode_failed((std::string("ENUMERATED ") + def.name + ": value " + std::to_string(v) +
-                         " is not one of its items").c_str());
+    s.set_encode_failed(enum_not_item_encode_error(def.name, v).c_str());
     return nullptr;
 }
 
