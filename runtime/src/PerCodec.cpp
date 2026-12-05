@@ -1557,12 +1557,12 @@ public:
             }
             // An alternative of a newer schema version: keep its index and
             // open-type octets for inspection (X.680 §52.1, X.691 §23.8).
-            auto bytes = PerCodec::take_ext(stream);
-            if (!bytes) return decode_err(bytes.error());
+            std::string& kept = detail::RuntimeAccess::begin_per(*ch, static_cast<long>(*ext_idx_r));
+            const std::size_t header = kept.size();
+            if (auto r = PerCodec::take_ext(stream, kept); !r) return r;
             if (detail::trace_unknown_kept())
                 std::fprintf(stderr, "[UNKNOWN-EXT-KEEP] PER %s: CHOICE extension index %lld, %zu open-type octets — kept\n",
-                             def.name, static_cast<long long>(*ext_idx_r), bytes->size());
-            detail::RuntimeAccess::set_per(*ch, *ext_idx_r, *bytes);
+                             def.name, static_cast<long long>(*ext_idx_r), kept.size() - header);
             return decode_ok();
         }
     }

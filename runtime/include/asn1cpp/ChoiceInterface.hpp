@@ -130,16 +130,17 @@ private:
         if (!contents.empty()) std::memcpy(s.data() + kBerHeader, contents.data(), contents.size());
     }
 
-    /// @brief Select nothing and keep a PER alternative of a newer schema
-    ///        version: its extension index and open-type octets (X.691 §23.8).
+    /// @brief Select nothing and start a PER alternative of a newer schema
+    ///        version: store its extension index (X.691 §23.8) and return the
+    ///        storage, for the decoder to append the open-type octets to.
     ///        Only an extensible CHOICE's storage is sized for it.
-    /// @param index   Extension index past the known alternatives.
-    /// @param octets  The open-type field's octets (§11.2).
-    void set_unknown_per(long index, std::span<const uint8_t> octets) {
+    /// @param index  Extension index past the known alternatives.
+    /// @return The storage; everything appended is the alternative's octets.
+    std::string& begin_unknown_per(long index) {
         std::string& s = hold_unknown(k_unknown_per_lifecycle);
-        s.resize(kPerHeader + octets.size());
+        s.resize(kPerHeader);
         std::memcpy(s.data(), &index, sizeof index);
-        if (!octets.empty()) std::memcpy(s.data() + kPerHeader, octets.data(), octets.size());
+        return s;
     }
 
     static constexpr std::size_t kBerHeader = 2 + sizeof(uint32_t);  // class, constructed, number

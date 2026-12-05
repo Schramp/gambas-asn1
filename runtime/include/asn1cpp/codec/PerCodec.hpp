@@ -310,19 +310,32 @@ inline void put_octets(PerEncodeStream& stream, const uint8_t* data, std::size_t
     });
 }
 
-/// @brief Decode counterpart of put_octets().
-inline Expected<std::vector<uint8_t>, DecodeError> get_octets(PerDecodeStream& stream) {
-    std::vector<uint8_t> out;
+/// @brief Decode counterpart of put_octets(), appending the octets to \p out
+///        (a byte container with reserve/push_back: \c std::vector<uint8_t>,
+///        \c std::string). Length determinant and fragments per X.691 §11.9.
+/// @param stream  Stream positioned at the length determinant.
+/// @param out     Container the octets are appended to.
+/// @return The read error, if any; \p out then holds the octets read so far.
+template<typename Out>
+inline DecodeResult get_octets_into(PerDecodeStream& stream, Out& out) {
     auto n = get_length_and_items(stream, [&](std::size_t m) -> DecodeResult {
         out.reserve(out.size() + m);
         for (std::size_t i = 0; i < m; ++i) {
             auto b = stream.get_bits(8);
             if (!b) return decode_err(b.error());
-            out.push_back(static_cast<uint8_t>(*b));
+            out.push_back(static_cast<typename Out::value_type>(*b));
         }
         return decode_ok();
     });
-    if (!n) return make_unexpected<std::vector<uint8_t>, DecodeError>(n.error());
+    if (!n) return decode_err(n.error());
+    return decode_ok();
+}
+
+/// @brief Decode counterpart of put_octets().
+inline Expected<std::vector<uint8_t>, DecodeError> get_octets(PerDecodeStream& stream) {
+    std::vector<uint8_t> out;
+    if (auto r = get_octets_into(stream, out); !r)
+        return make_unexpected<std::vector<uint8_t>, DecodeError>(r.error());
     return out;
 }
 
@@ -430,13 +443,18 @@ public:
     static int           stream_bit_pos(const PerDecodeStream& s) { return s.bit_pos(); }
     static int           stream_total_bits(const PerDecodeStream& s) { return s.total_bits(); }
     static DecodeResult  skip_ext(PerDecodeStream& s) { return s.skip_open_type(); }
-    /// @brief Read the open-type octets of an extension this schema version
-    ///        does not know, counted like a skipped one.
-    /// @return The octets (X.691 §11.2), or the read error.
-    static Expected<std::vector<uint8_t>, DecodeError> take_ext(PerDecodeStream& s) {
-        auto bytes = per_detail::get_octets(s);
-        if (bytes) s.increment_skipped_extensions();
-        return bytes;
+    /// @brief Read the open-type octets (X.691 §11.2) of an extension this
+    ///        schema version does not know into \p out, counted like a
+    ///        skipped one. Appends straight into the caller's storage, so an
+    ///        unknown CHOICE alternative is copied once.
+    /// @param s    Stream positioned at the open-type field.
+    /// @param out  Byte container the octets are appended to.
+    /// @return The read error, if any.
+    template<typename Out>
+    static DecodeResult take_ext(PerDecodeStream& s, Out& out) {
+        auto r = per_detail::get_octets_into(s, out);
+        if (r) s.increment_skipped_extensions();
+        return r;
     }
 };
 

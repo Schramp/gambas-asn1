@@ -114,6 +114,10 @@ static void test_per() {
           m1.unknown_extension() && m1.unknown_extension()->origin == ChoiceUnknownExtension::Origin::Per
           && m1.unknown_extension()->index() == 1);
     check("  ...PER origin: no tag", !m1.unknown_extension()->tag());
+    auto d_wire = per_enc(MsgV2D::asn_DEF, &m2.d());
+    auto kept = m1.unknown_extension()->bytes;
+    check("  ...kept octets are alternative d's open-type contents",
+          std::vector<uint8_t>(kept.begin(), kept.end()) == d_wire);
     bool failed = false;
     per_enc(MsgV1::asn_DEF, &m1, &failed);
     check("  ...PER encode fails (unsupported extension)", failed);
