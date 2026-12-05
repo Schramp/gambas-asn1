@@ -18,15 +18,27 @@ namespace detail { struct RuntimeAccess; }
 ///        error). It is an unsupported extension: no encoder writes it, and only the
 ///        decoders can set it. Valid until the CHOICE changes.
 ///
-/// BER carries the alternative's TLV: \c tag (constructed bit included) and
+/// BER carries the alternative's TLV: \c tag() (constructed bit included) and
 /// \c bytes, its contents octets. PER carries the extension index past the
-/// known alternatives (X.691 §23) and the open-type octets (§11.2).
+/// known alternatives (X.691 §23) and the open-type octets (§11.2). Each
+/// codec carries only one of tag and index, so tag() is set for a BER
+/// alternative only and index() for a PER one only: no placeholder can be
+/// read as a real tag or index.
 struct ChoiceUnknownExtension {
     enum class Origin : uint8_t { Ber, Per };
     Origin                   origin = Origin::Ber;  ///< Codec it was read from.
-    Tag                      tag{};                  ///< BER: the TLV's tag.
-    long                     index = 0;              ///< PER: extension index past the known ones.
     std::span<const uint8_t> bytes;                  ///< BER contents octets / PER open-type octets.
+
+    /// @brief BER: the TLV's tag (X.690 §8.1.2); nothing for a PER alternative.
+    std::optional<Tag>  tag() const   { if (origin == Origin::Ber) return tag_; return std::nullopt; }
+    /// @brief PER: the extension index past the known alternatives (X.691 §23);
+    ///        nothing for a BER alternative.
+    std::optional<long> index() const { if (origin == Origin::Per) return index_; return std::nullopt; }
+
+private:
+    friend class ChoiceInterface;
+    Tag  tag_{};
+    long index_ = 0;
 };
 
 // Non-virtual base for all generated CHOICE types.
@@ -65,13 +77,13 @@ public:
         ChoiceUnknownExtension ext;
         if (ber) {
             ext.origin = ChoiceUnknownExtension::Origin::Ber;
-            ext.tag.cls = static_cast<TagClass>(p[0]);
-            ext.tag.constructed = p[1] != 0;
-            std::memcpy(&ext.tag.number, p + 2, sizeof ext.tag.number);
+            ext.tag_.cls = static_cast<TagClass>(p[0]);
+            ext.tag_.constructed = p[1] != 0;
+            std::memcpy(&ext.tag_.number, p + 2, sizeof ext.tag_.number);
             ext.bytes = {p + kBerHeader, s.size() - kBerHeader};
         } else {
             ext.origin = ChoiceUnknownExtension::Origin::Per;
-            std::memcpy(&ext.index, p, sizeof ext.index);
+            std::memcpy(&ext.index_, p, sizeof ext.index_);
             ext.bytes = {p + kPerHeader, s.size() - kPerHeader};
         }
         return ext;

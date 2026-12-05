@@ -87,6 +87,8 @@ static void test_ber() {
     check("  ...nothing selected, extension kept",
           m1._present == 0 && m1.unknown_extension()
           && m1.unknown_extension()->origin == ChoiceUnknownExtension::Origin::Ber);
+    check("  ...BER origin: tag set, no index",
+          m1.unknown_extension()->tag() && !m1.unknown_extension()->index());
     bool failed = false;
     ber_enc(MsgV1::asn_DEF, &m1, &failed);
     check("  ...BER encode fails (unsupported extension)", failed);
@@ -110,7 +112,8 @@ static void test_per() {
     check("v1 decodes v2 alternative d", per_dec(wire, MsgV1::asn_DEF, &m1));
     check("  ...kept as extension index 1",
           m1.unknown_extension() && m1.unknown_extension()->origin == ChoiceUnknownExtension::Origin::Per
-          && m1.unknown_extension()->index == 1);
+          && m1.unknown_extension()->index() == 1);
+    check("  ...PER origin: no tag", !m1.unknown_extension()->tag());
     bool failed = false;
     per_enc(MsgV1::asn_DEF, &m1, &failed);
     check("  ...PER encode fails (unsupported extension)", failed);

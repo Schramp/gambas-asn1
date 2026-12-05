@@ -3,6 +3,7 @@ package legs;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import gen.choice_ber.Ext;
 import gen.choice_ber.ExtRoot;
@@ -66,7 +67,8 @@ class ChoicePerTest {
         PerObject.decode(v, HexFormat.of().parseHex("800180"));
         assertEquals(-1, v.activeIndex());
         assertEquals(Asn1Choice.UnknownExtension.Origin.PER, v.unknownExtension().origin());
-        assertEquals(0, v.unknownExtension().index());
+        assertEquals(java.util.OptionalLong.of(0), v.unknownExtension().index());
+        assertTrue(v.unknownExtension().tag().isEmpty());
         assertArrayEquals(new byte[] {(byte) 0x80}, v.unknownExtension().bytes());
         assertThrows(EncodeException.class, () -> PerObject.encode(v));
         assertThrows(EncodeException.class, () -> BerObject.encode(v));
