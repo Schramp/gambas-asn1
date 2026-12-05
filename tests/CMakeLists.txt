@@ -956,6 +956,8 @@ add_custom_command(
             ${CHOICE_UNKNOWN_GEN_DIR}/ListV2.hpp ${CHOICE_UNKNOWN_GEN_DIR}/ListV2.cpp
             ${CHOICE_UNKNOWN_GEN_DIR}/ExtHolderV1.hpp ${CHOICE_UNKNOWN_GEN_DIR}/ExtHolderV1.cpp
             ${CHOICE_UNKNOWN_GEN_DIR}/ExtHolderV2.hpp ${CHOICE_UNKNOWN_GEN_DIR}/ExtHolderV2.cpp
+            ${CHOICE_UNKNOWN_GEN_DIR}/GroupHolderV1.hpp ${CHOICE_UNKNOWN_GEN_DIR}/GroupHolderV1.cpp
+            ${CHOICE_UNKNOWN_GEN_DIR}/GroupHolderV2.hpp ${CHOICE_UNKNOWN_GEN_DIR}/GroupHolderV2.cpp
     COMMAND ${CMAKE_COMMAND} -E make_directory ${CHOICE_UNKNOWN_GEN_DIR}
     COMMAND $<TARGET_FILE:asn1cpp> ${CMAKE_CURRENT_SOURCE_DIR}/asn1/choice_unknown_test.asn1
                                    -o ${CHOICE_UNKNOWN_GEN_DIR}
@@ -972,7 +974,9 @@ add_executable(test_choice_unknown seq/test_choice_unknown.cpp
     ${CHOICE_UNKNOWN_GEN_DIR}/ListV1.cpp
     ${CHOICE_UNKNOWN_GEN_DIR}/ListV2.cpp
     ${CHOICE_UNKNOWN_GEN_DIR}/ExtHolderV1.cpp
-    ${CHOICE_UNKNOWN_GEN_DIR}/ExtHolderV2.cpp)
+    ${CHOICE_UNKNOWN_GEN_DIR}/ExtHolderV2.cpp
+    ${CHOICE_UNKNOWN_GEN_DIR}/GroupHolderV1.cpp
+    ${CHOICE_UNKNOWN_GEN_DIR}/GroupHolderV2.cpp)
 target_include_directories(test_choice_unknown PRIVATE ${CHOICE_UNKNOWN_GEN_DIR})
 target_link_libraries(test_choice_unknown PRIVATE asn1cpp_runtime)
 add_test(NAME choice_unknown COMMAND test_choice_unknown)
@@ -2333,7 +2337,8 @@ set(java_leg_constructed_strings_PDUS
 set(java_leg_enum_unknown_PDUS
     ColorV1 ColorV2 FixedColor PaletteV1 PaletteV2 FixedPalette)
 set(java_leg_choice_unknown_PDUS
-    MsgV1 MsgV2 HolderV1 HolderV2 MandatoryV1 MandatoryV2 ListV1 ListV2 ExtHolderV1 ExtHolderV2)
+    MsgV1 MsgV2 HolderV1 HolderV2 MandatoryV1 MandatoryV2 ListV1 ListV2 ExtHolderV1 ExtHolderV2
+    GroupHolderV1 GroupHolderV2)
 set(java_leg_outputs)
 foreach(leg builtin_alias_ber choice_ber sequence_ber seqof_ber constraints_ber set_ber tagging_ber default_ber ext_ber recursion_ber recursion_choice_ber containing
         xer_encoding_instr xer_alt_instruction rust_seqof_base64_elem xer_value_list real_jer_base jer_escape jer_null_absent

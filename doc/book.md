@@ -1511,8 +1511,11 @@ Causes of a per-record error:
   of a newer schema version"): no encoder writes it and there is no API to
   set one. Where the CHOICE is an OPTIONAL or DEFAULT member or a SEQUENCE
   extension addition, every encoder leaves that member out without an error.
-  Anywhere else (a mandatory member, a SEQUENCE OF element, the top-level
-  value) the encode fails, e.g.
+  Anywhere else (a mandatory member, a member declared without OPTIONAL
+  inside a present extension addition group `[[ ... ]]`, a SEQUENCE OF
+  element, the top-level value) the encode fails, as in asn1c: a present
+  group carries all its mandatory members (X.680 §24.12), so no encoder
+  writes a partial group or drops the group. E.g.
   `CHOICE MsgV1: extension alternative of a newer schema version, read from BER, has no BER encoding`.
   A Rust extensible CHOICE keeps such an alternative the same way, in its
   `UnknownExtension(asn1cpp_wire::spec::choice::UnknownExtension)` variant

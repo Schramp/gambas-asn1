@@ -24,7 +24,10 @@ public interface Asn1Seq {
      * {@link MemberRef#ABSENT} for an OPTIONAL, DEFAULT or extension-addition
      * member holding a CHOICE alternative of a newer schema version. Such an
      * alternative is an unsupported extension (X.680 §52.1), so encoders leave the member
-     * out; where the CHOICE is mandatory its own encoder fails.
+     * out; where the CHOICE is mandatory its own encoder fails. A mandatory
+     * member of an extension addition group counts as mandatory: a present
+     * group carries all of them (X.680 §24.12), so the encode fails rather
+     * than writing a partial group.
      *
      * @param s     the SEQUENCE/SET
      * @param index the member
@@ -34,9 +37,34 @@ public interface Asn1Seq {
         MemberRef m = s.getMember(index);
         SequenceSpec spec = s.spec();
         boolean omittable = spec.members().get(index).optional() || (spec.extAt() >= 0 && index >= spec.extAt());
-        if (omittable && m instanceof MemberRef.Choice(Asn1Choice c) && c.unknownExtension() != null) {
+        if (omittable && m instanceof MemberRef.Choice(Asn1Choice c) && c.unknownExtension() != null
+                && !mandatoryGroupMember(spec, index)) {
             return MemberRef.ABSENT;
         }
         return m;
+    }
+
+    /**
+     * Whether member {@code index} is declared without OPTIONAL/DEFAULT
+     * inside an extension addition group (X.680 §24.12). Walks the
+     * {@code extUnits} table, which starts at {@code extAt}.
+     *
+     * @param spec  the SEQUENCE/SET table
+     * @param index the member
+     * @return true for a mandatory group member
+     */
+    private static boolean mandatoryGroupMember(SequenceSpec spec, int index) {
+        if (spec.extUnits().isEmpty() || spec.extAt() < 0 || index >= spec.groupMemberOptional().size()
+                || spec.groupMemberOptional().get(index)) {
+            return false;
+        }
+        int begin = spec.extAt();
+        for (ExtUnit u : spec.extUnits()) {
+            if (index >= begin && index < u.end()) {
+                return u.group();
+            }
+            begin = u.end();
+        }
+        return false;
     }
 }
