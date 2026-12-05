@@ -90,6 +90,23 @@ class UnknownItemsTest {
         assertThrows(DecodeException.class, () -> BerObject.decode(new FixedColor(), wire));
     }
 
+    /** Equal unknown items are equal whatever item the object held before decoding. */
+    @Test
+    void unknownItemEqualityIgnoresTheEarlierItem() throws DecodeException {
+        byte[] wire = BerObject.encode(v2(ColorV2.Value.magenta));
+        ColorV1 fresh = new ColorV1();
+        BerObject.decode(fresh, wire);
+        ColorV1 reused = new ColorV1();
+        reused.set(ColorV1.Value.green);
+        BerObject.decode(reused, wire);
+        assertEquals(fresh.unknown(), reused.unknown());
+        assertEquals(fresh, reused);
+        assertEquals(fresh.hashCode(), reused.hashCode());
+        ColorV1 green = new ColorV1();
+        green.set(ColorV1.Value.green);
+        assertFalse(reused.equals(green));
+    }
+
     @Test
     void xerAndJerUnknownIdentifierIsKept() throws DecodeException {
         PaletteV1 p = new PaletteV1();
