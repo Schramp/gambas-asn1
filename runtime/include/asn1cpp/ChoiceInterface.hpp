@@ -162,7 +162,9 @@ inline std::string choice_unknown_encode_error(const char* type_name, const Choi
 /// @param spec  The SEQUENCE/SET table.
 /// @param i     Member index.
 /// @return True for a mandatory group member.
-inline bool mandatory_group_member(const SequenceSpec& spec, int i) {
+/// Out of line and cold: the rare path of optional_member_encoded, kept out
+/// of the inlined hot path every SEQUENCE encoder runs per OPTIONAL member.
+[[gnu::cold, gnu::noinline]] inline bool mandatory_group_member(const SequenceSpec& spec, int i) {
     if (spec.ext_unit_count <= 0 || spec.ext_at < 0 || i < spec.ext_at || spec.group_member_optional[i])
         return false;
     int begin = spec.ext_at;
@@ -187,7 +189,9 @@ inline bool mandatory_group_member(const SequenceSpec& spec, int i) {
 /// @param i      Member index (its descriptor has \c optional set).
 /// @param owner  The SEQUENCE/SET value holding it.
 /// @return True when the encoder writes the member.
-inline bool optional_member_encoded(const SequenceSpec& spec, int i, const Asn1Object* owner) {
+/// Forced inline: it runs once per OPTIONAL member on every encode.
+[[gnu::always_inline]] inline bool optional_member_encoded(const SequenceSpec& spec, int i,
+                                                           const Asn1Object* owner) {
     const MemberDescriptor& mbr = spec.members[i];
     if (!mbr.optional_ops.is_present(owner)) return false;
     const TypeDescriptor* t = mbr.type_descriptor;
