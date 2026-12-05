@@ -1,4 +1,4 @@
-#include <asn1cpp/codec/UnknownContent.hpp>
+#include "RuntimeAccess.hpp"
 #include <cassert>
 #include <asn1cpp/codec/DecodeDepth.hpp>
 #include <asn1cpp/codec/XerCodec.hpp>
@@ -612,12 +612,12 @@ struct AnyXerHandler final : IXerTypeHandler {
 static bool set_enum_identifier(const EnumSpec& spec, EnumValue& ev, std::string_view name) {
     for (int i = 0; i < spec.count; ++i) {
         if (name == spec.entries[i].name) {
-            ev.set(spec.entries[i].value);
+            detail::RuntimeAccess::set_item(ev, spec.entries[i].value);
             return true;
         }
     }
     if (!spec.extensible) return false;
-    detail::UnknownContent::set_identifier(ev);
+    detail::RuntimeAccess::set_identifier(ev);
     return true;
 }
 

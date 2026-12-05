@@ -91,12 +91,20 @@ public final class EnumUnknown {
     }
 
     /**
-     * Stores a number that is no item: an extensible type keeps it as an
-     * unknown {@link Kind#VALUE}, any other type refuses it.
+     * Stores a decoded number: an item as is, any other number of an
+     * extensible type as an unknown {@link Kind#VALUE}, which only the
+     * runtime's decoders may create (refused for any other caller, like the
+     * factories); a non-extensible type refuses it.
      *
+     * @param slot the destination value
+     * @param spec the type's table
+     * @param v    the decoded number
      * @return false when the slot refused the number
      */
     public static boolean setNumber(EnumSlot slot, EnumSpec spec, long v) {
-        return slot.enumSet(v) || (spec.extensible() && slot.enumSetUnknown(new EnumUnknown(Kind.VALUE, v)));
+        if (slot.enumSet(v)) return true;
+        if (!spec.extensible()) return false;
+        RuntimeOnly.check("EnumUnknown.setNumber");
+        return slot.enumSetUnknown(new EnumUnknown(Kind.VALUE, v));
     }
 }

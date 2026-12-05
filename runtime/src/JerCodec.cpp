@@ -6,7 +6,7 @@
  *   Copyright (c) 2003-2017 Lev Walkin <vlm@lionet.info>. All rights reserved.
  *   BSD licence.
  */
-#include <asn1cpp/codec/UnknownContent.hpp>
+#include "RuntimeAccess.hpp"
 #include <cassert>
 #include <cstdio>
 #include <cstring>
@@ -937,29 +937,26 @@ struct AnyJerHandler final : IJerTypeHandler {
 struct EnumeratedJerHandler final : IJerTypeHandler {
     /// @brief Encode an ENUMERATED as its quoted identifier (X.697 §8.4).
     ///        An unknown item of a newer schema version is an unsupported
-    ///        extension (X.680 §52.1) and fails the encode; a number that is no item
+    ///        extension (X.680 §52.1) and fails the encode, and so does a number
+    ///        of an extensible type that is no item; a number that is no item
     ///        of a non-extensible type is written as a bare number.
+    /// @param s    Output stream; marked failed for an item of a newer schema version.
+    /// @param def  The ENUMERATED type (def.enum_spec non-null).
+    /// @param src  The EnumValue to write.
     void encode(const JerCodec&, JerEncodeStream& s,
                 const TypeDescriptor& def, const Asn1Object* src) const override {
         const auto& ev = *static_cast<const EnumValue*>(src);
-        if (ev.is_unknown()) {
+        const EnumSpec& spec = *def.enum_spec;
+        int idx = ev.is_unknown() ? -1 : spec.find(ev.value());
+        if (idx >= 0) {
+            s.os() << '"' << spec.entries[idx].name << '"';
+            return;
+        }
+        if (ev.is_unknown() || spec.extensible) {
             s.set_encode_failed(enum_unknown_encode_error(def.name, ev, "JER").c_str());
             return;
         }
-        long v = ev.value();
-        const EnumSpec& spec = *def.enum_spec;
-        // Binary search for the name
-        int lo = 0, hi = spec.count - 1;
-        while (lo <= hi) {
-            int mid = (lo + hi) / 2;
-            if (spec.entries[mid].value == v) {
-                s.os() << '"' << spec.entries[mid].name << '"';
-                return;
-            }
-            if (spec.entries[mid].value < v) lo = mid + 1; else hi = mid - 1;
-        }
-        // Unknown value — emit as number (X.697 extension point)
-        s.os() << v;
+        s.os() << ev.value();
     }
     /// @brief Decode a quoted identifier, or the bare-number form; an unknown
     ///        identifier or number of an extensible type is kept as an
@@ -976,12 +973,12 @@ struct EnumeratedJerHandler final : IJerTypeHandler {
             auto& ev = *static_cast<EnumValue*>(dest);
             for (int i = 0; i < spec.count; ++i) {
                 if (name == spec.entries[i].name) {
-                    ev.set(spec.entries[i].value);
+                    detail::RuntimeAccess::set_item(ev, spec.entries[i].value);
                     return decode_ok();
                 }
             }
             if (spec.extensible) {
-                detail::UnknownContent::set_identifier(ev);
+                detail::RuntimeAccess::set_identifier(ev);
                 return decode_ok();
             }
             return decode_err(DecodeError("JER: unknown enum value: " + name));
@@ -993,7 +990,7 @@ struct EnumeratedJerHandler final : IJerTypeHandler {
         auto [ptr, ec] = std::from_chars(tok.data(), tok.data() + tok.size(), v);
         if (ec != std::errc{})
             return decode_err(DecodeError("JER: invalid ENUMERATED: " + tok));
-        store_decoded_enum("JER", def, *static_cast<EnumValue*>(dest), v);
+        detail::store_decoded_enum("JER", def, *static_cast<EnumValue*>(dest), v);
         return decode_ok();
     }
 };

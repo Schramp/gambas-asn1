@@ -5,6 +5,7 @@
 #include <array>
 #include <cmath>
 #include <limits>
+#include <set>
 
 namespace asn1::codegen {
 
@@ -250,6 +251,13 @@ void emit_type_descriptor(std::ostream& os,
 /// @brief Emit the header part of an ENUMERATED type: an `asn1::EnumValue`
 ///        subclass with the values as a plain inner enum, comparable
 ///        with another value and with an `Enm` constant in either order.
+///
+/// An extensible type also gets the enumerator `UnknownItem`, which
+/// `present()` returns for an item of a newer schema version (X.680 §52.1)
+/// so a `switch` can never take an item's branch for it. Its value is the
+/// smallest number that is no item. ASN.1 identifiers start with a lowercase
+/// letter (X.680 §12.3), so the name cannot clash with an item. `set(long)`
+/// takes items only; the encoders refuse anything else.
 /// @param spec  Backend-agnostic ENUMERATED decision.
 /// @param os    Declaration (.hpp) buffer.
 /// @see X.680 §20 (enumerated type).
@@ -263,21 +271,34 @@ void CppBackend::emit_enumerated_declaration(const EnumeratedSpec& spec, std::os
     os << "    enum Enm : long {\n";
     for (const auto& v : spec.values) {
         os << std::format("        {} = {},\n",
-            escape(type_name(v.asn1_name), {"present", "value_", "value", "set", "Enm", "unknown_", "Unknown", "is_unknown",
+            escape(type_name(v.asn1_name), {"present", "value_", "value", "set", "set_item", "Enm", "unknown_", "Unknown",
+                                       "UnknownItem", "is_unknown",
                                        "unknown_kind", "set_unknown_value", "set_unknown_ordinal",
                                        "set_unknown_identifier"}),
             cpp_int64_literal(v.value));
     }
-    if (spec.extensible)
+    if (spec.extensible) {
+        std::set<int64_t> used;
+        for (const auto& v : spec.values) used.insert(v.value);
+        int64_t sentinel = std::numeric_limits<int64_t>::min();
+        while (used.count(sentinel)) ++sentinel;
         os << "        /* extensible */\n";
+        os << std::format("        UnknownItem = {},\n", cpp_int64_literal(sentinel));
+    }
     os << "    };\n";
     os << std::format("    {}() = default;\n", cname);
-    os << std::format("    {}(Enm v) {{ set(static_cast<long>(v)); }}\n", cname);
-    os << std::format("    {}& operator=(Enm v) {{ set(static_cast<long>(v)); return *this; }}\n", cname);
-    os << std::format("    Enm present() const {{ return static_cast<Enm>(value_); }}\n");
+    os << std::format("    {}(Enm v) {{ set_item(static_cast<long>(v)); }}\n", cname);
+    os << std::format("    {}& operator=(Enm v) {{ set_item(static_cast<long>(v)); return *this; }}\n", cname);
+    os << "    bool set(long v) { if (asn_SPC.find(v) < 0) return false; set_item(v); return true; }\n";
     // Only operator== is emitted: C++20 rewrites != and the reversed operand
     // order from it. Value-to-value comparison is EnumValue's hidden friend.
-    os << std::format("    bool operator==(Enm v) const {{ return !is_unknown() && value_ == static_cast<long>(v); }}\n");
+    if (spec.extensible) {
+        os << "    Enm present() const { return is_unknown() ? UnknownItem : static_cast<Enm>(value_); }\n";
+        os << "    bool operator==(Enm v) const { return is_unknown() ? v == UnknownItem : value_ == static_cast<long>(v); }\n";
+    } else {
+        os << "    Enm present() const { return static_cast<Enm>(value_); }\n";
+        os << "    bool operator==(Enm v) const { return value_ == static_cast<long>(v); }\n";
+    }
     os << std::format("    static const asn1::EnumEntry    asn_MAP_value2enum[{}];\n",
                        static_cast<int>(spec.values.size()));
     os << "    static const asn1::EnumSpec     asn_SPC;\n";
