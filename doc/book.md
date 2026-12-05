@@ -1907,6 +1907,7 @@ Set before running any binary linked against `libasn1cpp_runtime`:
 | `0x10` | `DBG_BER_WRITE` | BER encode — member name, tag, EXPLICIT/IMPLICIT, byte count |
 | `0x40` | `DBG_VALIDATE_TRACE` | Constraint violations — type name, delta, codec (all encodings) |
 | `0x80` | `DBG_BER_SEGMENTS` | BER decode of a constructed-form string — universal tag of the segments, octets read, octets joined (C++, Rust) |
+| `0x100` | `DBG_UNKNOWN_EXT` | Decode, every codec: an ENUMERATED item or CHOICE alternative of a newer schema version kept for inspection — codec, type, what was kept (C++) |
 
 ```bash
 # Trace BER encoding:
@@ -1915,8 +1916,22 @@ ASN1CPP_DEBUG=0x10 ./my-encoder input.ber
 # Trace CHOICE dispatch during decode:
 ASN1CPP_DEBUG=0x01 ./my-decoder input.ber
 
+# Show where a value of a newer schema version was kept on decode
+# (its encoders refuse to write it back):
+ASN1CPP_DEBUG=0x100 ./my-decoder input.ber
+
 # Enable all:
-ASN1CPP_DEBUG=0xff ./my-tool input.ber
+ASN1CPP_DEBUG=0x1ff ./my-tool input.ber
+```
+
+`0x100` prints one line per kept item, e.g.:
+
+```
+[UNKNOWN-EXT-KEEP] BER ColorV1: ENUMERATED value 10 — kept
+[UNKNOWN-EXT-KEEP] PER ColorV1: ENUMERATED extension ordinal 2 — kept
+[UNKNOWN-EXT-KEEP] XER ColorV1: ENUMERATED identifier "yellow" — kept
+[UNKNOWN-EXT-KEEP] BER MsgV1: CHOICE alternative tag cls=2 num=3 — kept
+[UNKNOWN-EXT-KEEP] PER MsgV1: CHOICE extension index 1, 4 open-type octets — kept
 ```
 
 #### Validation output vs. validation reporting

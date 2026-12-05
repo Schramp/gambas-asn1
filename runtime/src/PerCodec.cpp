@@ -1021,6 +1021,9 @@ public:
             // Compare before adding: the ordinal is any value up to INT_MAX
             // (X.691 §11.6 sets no limit), so root count + ordinal can overflow.
             if (*ord >= spec.count - rcount) {
+                if (detail::trace_unknown_kept())
+                    std::fprintf(stderr, "[UNKNOWN-EXT-KEEP] PER %s: ENUMERATED extension ordinal %llu — kept\n",
+                                 def.name, static_cast<unsigned long long>(*ord));
                 detail::RuntimeAccess::set_ordinal(*static_cast<EnumValue*>(dest), *ord);
                 return decode_ok();
             }
@@ -1480,6 +1483,11 @@ public:
             encode_open_type(codec, stream, *alt.type_descriptor, mptr);
         }
     }
+    /// @brief Decode a CHOICE (X.691 §23): a root alternative by its
+    ///        constrained index, an extension alternative by its normally
+    ///        small index and open type (§23.8, §11.2). An extension index
+    ///        past the known alternatives is kept with its open-type octets
+    ///        as an unknown extension (X.680 §52.1).
     DecodeResult decode(const PerCodec& codec, PerDecodeStream& stream,
                         const TypeDescriptor& def, Asn1Object* dest) const override {
         auto ok = decode_alternative(codec, stream, def, dest);
@@ -1551,6 +1559,9 @@ public:
             // open-type octets for inspection (X.680 §52.1, X.691 §23.8).
             auto bytes = PerCodec::take_ext(stream);
             if (!bytes) return decode_err(bytes.error());
+            if (detail::trace_unknown_kept())
+                std::fprintf(stderr, "[UNKNOWN-EXT-KEEP] PER %s: CHOICE extension index %lld, %zu open-type octets — kept\n",
+                             def.name, static_cast<long long>(*ext_idx_r), bytes->size());
             detail::RuntimeAccess::set_per(*ch, *ext_idx_r, *bytes);
             return decode_ok();
         }
