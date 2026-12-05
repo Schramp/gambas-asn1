@@ -427,9 +427,14 @@ the CHOICE is left out where it is OPTIONAL, DEFAULT or an extension
 addition). A non-extensible Java ENUMERATED holds items only (`enumSet`
 refuses any other number), so its XER form always exists. Their factories, and `EnumUnknown.setNumber` (the decoders' step that
 stores a number, an unknown one included), are
-public only because the decoders live in other packages; asked to create
-unknown content from outside the runtime they throw
+public only because the decoders live in other packages. They take a
+`RuntimeKey`, which each decoder class obtains once when it initializes;
+`RuntimeKey.get()` refuses any caller outside the runtime
+(`UnsupportedOperationException: RuntimeKey: content of a newer schema version is created by the decoders only`),
+and a factory given no key throws
 `UnsupportedOperationException: EnumUnknown.ofValue: content of a newer schema version is created by the decoders only`.
+`setNumber` needs the key only to store an unknown item; an item is stored
+without it.
 
 ### REAL values
 

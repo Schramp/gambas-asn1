@@ -30,6 +30,10 @@ import io.github.schramp.gambasasn1.wire.types.Asn1UInteger;
  * field; a type with no PER field yet fails the encode or decode.
  */
 public final class PerPrimitive {
+    /** Lets this decoder create content of a newer schema version (X.680 §52.1). */
+    private static final io.github.schramp.gambasasn1.wire.spec.RuntimeKey KEY =
+            io.github.schramp.gambasasn1.wire.spec.RuntimeKey.get();
+
     private PerPrimitive() {
     }
 
@@ -280,7 +284,7 @@ public final class PerPrimitive {
         if (spec.extensible() && r.getBits(1) == 1) {
             long ext = PerLength.getNormallySmall(r);
             if (ext >= spec.entries().size() - spec.rootCount()) {
-                if (!slot.enumSetUnknown(EnumUnknown.ofOrdinal(ext))) {
+                if (!slot.enumSetUnknown(EnumUnknown.ofOrdinal(KEY, ext))) {
                     throw r.error("PER: unknown extension item of " + spec.name());
                 }
                 return;

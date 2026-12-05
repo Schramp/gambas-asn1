@@ -33,6 +33,7 @@ import io.github.schramp.gambasasn1.wire.jer.JerObject;
 import io.github.schramp.gambasasn1.wire.per.PerObject;
 import io.github.schramp.gambasasn1.wire.spec.Asn1Choice;
 import io.github.schramp.gambasasn1.wire.spec.EnumUnknown;
+import io.github.schramp.gambasasn1.wire.spec.RuntimeKey;
 import io.github.schramp.gambasasn1.wire.types.Asn1Boolean;
 import io.github.schramp.gambasasn1.wire.types.Asn1Integer;
 import io.github.schramp.gambasasn1.wire.xer.XerObject;
@@ -133,12 +134,15 @@ class UnknownItemsTest {
 
     @Test
     void unknownContentIsCreatedByTheDecodersOnly() {
-        assertThrows(UnsupportedOperationException.class, () -> EnumUnknown.ofValue(10));
+        assertEquals("RuntimeKey: content of a newer schema version is created by the decoders only",
+                assertThrows(UnsupportedOperationException.class, RuntimeKey::get).getMessage());
+        assertEquals("EnumUnknown.ofValue: content of a newer schema version is created by the decoders only",
+                assertThrows(UnsupportedOperationException.class, () -> EnumUnknown.ofValue(null, 10)).getMessage());
         ColorV1 c = new ColorV1();
-        assertThrows(UnsupportedOperationException.class, () -> EnumUnknown.setNumber(c, ColorV1.ENUM_SPEC, 10));
+        assertThrows(UnsupportedOperationException.class, () -> EnumUnknown.setNumber(null, c, ColorV1.ENUM_SPEC, 10));
         assertNull(c.unknown());
-        assertTrue(EnumUnknown.setNumber(c, ColorV1.ENUM_SPEC, 2));
-        assertThrows(UnsupportedOperationException.class, () -> Asn1Choice.UnknownExtension.per(1, new byte[0]));
+        assertTrue(EnumUnknown.setNumber(null, c, ColorV1.ENUM_SPEC, 2));
+        assertThrows(UnsupportedOperationException.class, () -> Asn1Choice.UnknownExtension.per(null, 1, new byte[0]));
     }
 
     @Test

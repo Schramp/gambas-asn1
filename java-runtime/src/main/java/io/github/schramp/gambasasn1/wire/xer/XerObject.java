@@ -41,6 +41,10 @@ import java.util.List;
  * value's own element.
  */
 public final class XerObject {
+    /** Lets this decoder create content of a newer schema version (X.680 §52.1). */
+    private static final io.github.schramp.gambasasn1.wire.spec.RuntimeKey KEY =
+            io.github.schramp.gambasasn1.wire.spec.RuntimeKey.get();
+
     private XerObject() {
     }
 
@@ -525,7 +529,7 @@ public final class XerObject {
             } catch (NumberFormatException e) {
                 throw new DecodeException("XER ENUMERATED " + spec.name() + ": invalid value: " + text, at);
             }
-            if (!EnumUnknown.setNumber(slot, spec, v)) {
+            if (!EnumUnknown.setNumber(KEY, slot, spec, v)) {
                 throw new DecodeException("XER ENUMERATED " + spec.name() + ": unknown value " + v, at);
             }
             return;
@@ -540,7 +544,7 @@ public final class XerObject {
                 return;
             }
         }
-        if (spec.extensible() && slot.enumSetUnknown(EnumUnknown.ofIdentifier())) {
+        if (spec.extensible() && slot.enumSetUnknown(EnumUnknown.ofIdentifier(KEY))) {
             if (!t.selfClosing()) {
                 r.consumeCloseTag(t.name());
             }
