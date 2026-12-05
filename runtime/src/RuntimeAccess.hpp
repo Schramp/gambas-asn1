@@ -10,11 +10,19 @@
 
 #include <span>
 #include <cstdint>
+#include <cstdio>
 #include <asn1cpp/EnumValue.hpp>
 #include <asn1cpp/ChoiceInterface.hpp>
 #include <asn1cpp/codec/Validation.hpp>
 
 namespace asn1::detail {
+
+/// @brief Whether to trace a kept unknown item (DBG_UNKNOWN_EXT). Each decoder
+///        that keeps an ENUMERATED item or CHOICE alternative of a newer
+///        schema version prints one "[UNKNOWN-EXT-KEEP] <codec> <type>: ..."
+///        line, so a value its encoders later refuse can be traced back to
+///        the decode that kept it.
+inline bool trace_unknown_kept() { return (debug_flags() & DBG_UNKNOWN_EXT) != 0; }
 
 struct RuntimeAccess {
     /// @brief Store a number as a known item without looking it up: an item
@@ -59,7 +67,8 @@ struct RuntimeAccess {
 /// here, in place of validate_on_decode's check (which skips ENUMERATED).
 /// Used by the decoders that read a number: BER (X.690 §8.4) and the JER
 /// bare-number form.
-/// @param codec_tag  Short codec name for the trace line.
+/// @param codec_tag  Short codec name for the trace lines (DBG_UNKNOWN_EXT,
+///                   DBG_VALIDATE_TRACE).
 /// @param def        The ENUMERATED type (def.enum_spec non-null).
 /// @param ev         Destination value.
 /// @param v          Decoded number.
@@ -68,6 +77,8 @@ inline void store_decoded_enum(const char* codec_tag, const TypeDescriptor& def,
     if (def.enum_spec->find(v) >= 0) {
         RuntimeAccess::set_item(ev, v);
     } else if (def.enum_spec->extensible) {
+        if (trace_unknown_kept())
+            std::fprintf(stderr, "[UNKNOWN-EXT-KEEP] %s %s: ENUMERATED value %ld — kept\n", codec_tag, def.name, v);
         RuntimeAccess::set_value(ev, v);
     } else {
         RuntimeAccess::set_item(ev, v);

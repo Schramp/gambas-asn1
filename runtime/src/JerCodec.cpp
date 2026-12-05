@@ -976,6 +976,9 @@ struct EnumeratedJerHandler final : IJerTypeHandler {
                 }
             }
             if (spec.extensible) {
+                if (detail::trace_unknown_kept())
+                    std::fprintf(stderr, "[UNKNOWN-EXT-KEEP] JER %s: ENUMERATED identifier \"%s\" — kept\n",
+                                 def.name, name.c_str());
                 detail::RuntimeAccess::set_identifier(ev);
                 return decode_ok();
             }

@@ -608,8 +608,12 @@ struct AnyXerHandler final : IXerTypeHandler {
 /// @brief Store an XER/JER ENUMERATED identifier: the matching item, or for
 ///        an extensible type an unknown item (X.680 §52.1; X.693 §8.6.1,
 ///        §8.6.4: a BASIC-XER decoder accepts unknown enumerations).
+/// @param def   The ENUMERATED type (def.enum_spec non-null).
+/// @param ev    Destination value.
+/// @param name  The identifier read.
 /// @return False when the identifier is no item of a non-extensible type.
-static bool set_enum_identifier(const EnumSpec& spec, EnumValue& ev, std::string_view name) {
+static bool set_enum_identifier(const TypeDescriptor& def, EnumValue& ev, std::string_view name) {
+    const EnumSpec& spec = *def.enum_spec;
     for (int i = 0; i < spec.count; ++i) {
         if (name == spec.entries[i].name) {
             detail::RuntimeAccess::set_item(ev, spec.entries[i].value);
@@ -617,6 +621,9 @@ static bool set_enum_identifier(const EnumSpec& spec, EnumValue& ev, std::string
         }
     }
     if (!spec.extensible) return false;
+    if (detail::trace_unknown_kept())
+        std::fprintf(stderr, "[UNKNOWN-EXT-KEEP] XER %s: ENUMERATED identifier \"%.*s\" — kept\n",
+                     def.name, static_cast<int>(name.size()), name.data());
     detail::RuntimeAccess::set_identifier(ev);
     return true;
 }
@@ -673,7 +680,7 @@ struct EnumeratedXerHandler final : IXerTypeHandler {
         auto close_outer = xer_detail::consume_tag(s);
         if (!close_outer.closing || close_outer.name != def.name)
             return decode_err(DecodeError(std::string("XER: expected </") + def.name + ">"));
-        if (set_enum_identifier(*def.enum_spec, *static_cast<EnumValue*>(dest), inner.name))
+        if (set_enum_identifier(def, *static_cast<EnumValue*>(dest), inner.name))
             return decode_ok();
         return decode_err(DecodeError("XER: unknown enum value: " + inner.name));
     }
@@ -763,7 +770,7 @@ struct SeqOfXerHandler final : IXerTypeHandler {
                     if (!cl.closing || cl.name != vt.name)
                         return decode_err(DecodeError("XER SEQOF ENUM: malformed value tag"));
                 }
-                if (!set_enum_identifier(*edef.enum_spec, *static_cast<EnumValue*>(eptr), vt.name))
+                if (!set_enum_identifier(edef, *static_cast<EnumValue*>(eptr), vt.name))
                     return decode_err(DecodeError("XER SEQOF ENUM: unknown value: " + vt.name));
             } else {
                 // X.693 §12: use declared element name when set, else edef.name
