@@ -401,10 +401,13 @@ void JavaBackend::emit_enumerated(const EnumeratedSpec& spec, TypeOutputSession&
     os << "    @java.lang.Override\n";
     os << "    public boolean equals(java.lang.Object o) {\n";
     if (ext) {
-        os << std::format("        return o instanceof {} other && other.value == value && java.util.Objects.equals(other.unknown, unknown);\n", t);
+        // While an unknown item is held, value is a leftover from an earlier
+        // item and not part of the value: compare and hash the unknown item only.
+        os << std::format("        return o instanceof {} other && java.util.Objects.equals(other.unknown, unknown)\n"
+                          "                && (unknown != null || other.value == value);\n", t);
         os << "    }\n\n";
         os << "    @java.lang.Override\n";
-        os << "    public int hashCode() {\n        return java.util.Objects.hash(value, unknown);\n    }\n";
+        os << "    public int hashCode() {\n        return unknown != null ? unknown.hashCode() : value.hashCode();\n    }\n";
     } else {
         os << std::format("        return o instanceof {} other && other.value == value;\n", t);
         os << "    }\n\n";
