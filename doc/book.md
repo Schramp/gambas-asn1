@@ -1509,8 +1509,12 @@ Causes of a per-record error:
   PER one only (both `std::optional`), so neither returns a placeholder. Copies and moves carry it, and
   selecting an alternative drops it. It is held in the CHOICE's own
   alternative storage as a `std::string`, so an extensible CHOICE's storage
-  is at least `sizeof(std::string)`; an alternative of up to 15 octets needs
-  no allocation. Like an unknown ENUMERATED item it is an unsupported
+  is at least `sizeof(std::string)`. The string holds a small header before
+  the octets (6 bytes for BER: tag class, constructed flag, tag number;
+  `sizeof(long)`, 8 on 64-bit Linux, for PER: the extension index), so with
+  libstdc++'s 15-character
+  small-string buffer a BER alternative of up to 9 contents octets, or a PER
+  one of up to 7 open-type octets, needs no allocation. Like an unknown ENUMERATED item it is an unsupported
   extension, kept as read for inspection only (see "Items
   of a newer schema version"): no encoder writes it and there is no API to
   set one. Where the CHOICE is an OPTIONAL or DEFAULT member or a SEQUENCE
@@ -3470,7 +3474,11 @@ alternative's index as a normally small number and its value as an open-type
 field (X.691 §23); the table lists the alternatives in the canonical order of
 their tags (§23.3). An extension alternative the table does not know is kept
 as an unknown extension (`UnknownExtension.per`: its extension index and
-open-type contents) and PER writes it back unchanged (X.680 §52.1).
+open-type contents, X.680 §52.1), for inspection only: PER does not write it
+back. Encoding it throws `EncodeException`, e.g.
+`CHOICE MsgV1: extension alternative of a newer schema version, read from PER, has no PER encoding`
+(a member holding it is left out where it is OPTIONAL, DEFAULT or an
+extension addition).
 A SEQUENCE OF or SET OF is its count under the SIZE, with the extension bit
 of an extensible SIZE, then its elements, each under the element's
 constraints: an inline element constraint or the referenced type's own

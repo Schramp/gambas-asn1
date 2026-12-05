@@ -136,7 +136,10 @@ class ChoiceBerTest {
         assertEquals(u, t);
     }
 
-    /** An extensible CHOICE keeps an alternative it does not know and replays it (X.680 §6). */
+    /**
+     * An extensible CHOICE keeps an alternative it does not know for inspection
+     * (X.680 §52.1); encoding it throws, as it is an unsupported extension.
+     */
     @Test
     void unknownExtensionAlternativeIsKeptReadOnly() throws DecodeException {
         ExtRoot r = new ExtRoot();
