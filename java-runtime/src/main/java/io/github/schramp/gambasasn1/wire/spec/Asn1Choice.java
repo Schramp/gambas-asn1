@@ -37,16 +37,23 @@ public interface Asn1Choice {
             this.bytes = bytes;
         }
 
-        /** A BER alternative: its TLV's tag and contents octets. Decoders only. */
+        /**
+         * A BER alternative: its TLV's tag and contents octets. Decoders only;
+         * takes ownership of {@code bytes}, which the decoder allocated for it.
+         */
         public static UnknownExtension ber(RuntimeKey key, Tag tag, byte[] bytes) {
             RuntimeKey.require(key, "UnknownExtension.ber");
-            return new UnknownExtension(Origin.BER, java.util.Objects.requireNonNull(tag), 0, bytes.clone());
+            return new UnknownExtension(Origin.BER, java.util.Objects.requireNonNull(tag), 0, bytes);
         }
 
-        /** A PER alternative: its extension index and open-type octets. Decoders only. */
+        /**
+         * A PER alternative: its extension index and open-type octets.
+         * Decoders only; takes ownership of {@code bytes}, which the decoder
+         * allocated for it.
+         */
         public static UnknownExtension per(RuntimeKey key, long index, byte[] bytes) {
             RuntimeKey.require(key, "UnknownExtension.per");
-            return new UnknownExtension(Origin.PER, null, index, bytes.clone());
+            return new UnknownExtension(Origin.PER, null, index, bytes);
         }
 
         /** Codec it was read from. */

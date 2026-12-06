@@ -11,6 +11,8 @@
 #include <span>
 #include <cstdint>
 #include <cstdio>
+#include <string>
+#include <utility>
 #include <asn1cpp/EnumValue.hpp>
 #include <asn1cpp/ChoiceInterface.hpp>
 #include <asn1cpp/codec/Validation.hpp>
@@ -22,6 +24,7 @@ namespace asn1::detail {
 ///        schema version prints one "[UNKNOWN-EXT-KEEP] <codec> <type>: ..."
 ///        line, so a value its encoders later refuse can be traced back to
 ///        the decode that kept it.
+/// @return True when ASN1CPP_DEBUG has the DBG_UNKNOWN_EXT bit set.
 inline bool trace_unknown_kept() { return (debug_flags() & DBG_UNKNOWN_EXT) != 0; }
 
 struct RuntimeAccess {
@@ -49,15 +52,17 @@ struct RuntimeAccess {
     static void set_ber(ChoiceInterface& ch, Tag tag, std::span<const uint8_t> contents) {
         ch.set_unknown_ber(tag, contents);
     }
-    /// @brief Start a PER alternative of a newer schema version: keep its
-    ///        extension index and return the storage the decoder appends the
-    ///        open-type octets to, so they are copied once.
-    /// @param ch     Destination CHOICE.
+    /// @brief A buffer for a PER alternative of a newer schema version,
+    ///        starting with its extension index; the decoder appends the
+    ///        open-type octets and passes it to keep_per().
     /// @param index  The extension index.
-    /// @return The storage to append the octets to.
-    static std::string& begin_per(ChoiceInterface& ch, long index) {
-        return ch.begin_unknown_per(index);
-    }
+    /// @return The buffer.
+    static std::string per_buffer(long index) { return ChoiceInterface::unknown_per_buffer(index); }
+    /// @brief Keep a PER alternative of a newer schema version read
+    ///        completely into \p buffer (moved in, not copied).
+    /// @param ch      Destination CHOICE.
+    /// @param buffer  From per_buffer(), with the octets appended.
+    static void keep_per(ChoiceInterface& ch, std::string&& buffer) { ch.keep_unknown_per(std::move(buffer)); }
 };
 
 /// @brief Store a decoded ENUMERATED number, looking it up among the items once.
