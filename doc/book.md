@@ -1509,9 +1509,12 @@ Causes of a per-record error:
   alternative of a newer schema version selects nothing and keeps it
   (`unknown_extension()`, X.680 §52.1): BER keeps the TLV (tag and contents
   octets), PER the extension index and open-type octets (X.691 §23), for
-  the application to inspect or log. `origin` names the codec and `bytes`
-  the octets; `tag()` is set for a BER alternative only and `index()` for a
-  PER one only (both `std::optional`), so neither returns a placeholder. Copies and moves carry it, and
+  the application to inspect or log. The getters `origin()` (the codec) and
+  `bytes()` (the octets) are read-only; `tag()` is set for a BER alternative
+  only and `index()` for a PER one only (both `std::optional`), so neither
+  returns a placeholder. A PER alternative is kept only once its open-type
+  octets are read completely: a truncated one fails the decode and leaves
+  the CHOICE as it was. Copies and moves carry it, and
   selecting an alternative drops it. It is held in the CHOICE's own
   alternative storage as a `std::string`, so an extensible CHOICE's storage
   is at least `sizeof(std::string)`. The string holds a small header before

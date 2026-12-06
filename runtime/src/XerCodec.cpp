@@ -743,6 +743,11 @@ struct SeqOfXerHandler final : IXerTypeHandler {
     ///        whose identifier the type does not define is kept as an unknown
     ///        item when the type is extensible (X.680 §52.1, X.693 §8.6.4),
     ///        and is an error otherwise.
+    /// @param codec  The codec, for the elements' own decode.
+    /// @param s      Input stream positioned at the opening tag.
+    /// @param def    The SEQUENCE OF / SET OF type.
+    /// @param dest   The SeqOfBase to fill.
+    /// @return The first error, if any.
     DecodeResult decode(const XerCodec& codec, XerDecodeStream& s,
                         const TypeDescriptor& def, Asn1Object* dest) const override {
         {
@@ -1048,6 +1053,10 @@ struct ChoiceXerHandler final : IXerTypeHandler {
     ///        newer schema version fails with choice_unknown_encode_error:
     ///        it is an unsupported extension, kept for inspection, which no
     ///        encoder writes (X.680 §52.1).
+    /// @param codec  The codec, for the alternative's own encode.
+    /// @param s      Output stream; marked failed as described.
+    /// @param def    The CHOICE type (def.choice_spec non-null).
+    /// @param src    The ChoiceInterface to write.
     void encode(const XerCodec& codec, XerEncodeStream& s,
                 const TypeDescriptor& def, const Asn1Object* src) const override {
         auto& os = s.os();

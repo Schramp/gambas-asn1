@@ -1401,10 +1401,6 @@ struct ChoiceBerHandler final : IBerTypeHandler {
 
         no_match:
         if (spec.ext_at >= 0) {
-            if (debug_flags() & DBG_BER_CHOICE)
-                std::fprintf(stderr,
-                    "[CHOICE-EXT-KEEP] %s: unknown extension cls=%d num=%u — kept\n",
-                    def.name, (int)peek.cls, peek.number);
             if (detail::trace_unknown_kept())
                 std::fprintf(stderr, "[UNKNOWN-EXT-KEEP] BER %s: CHOICE alternative tag cls=%d num=%u — kept\n",
                              def.name, (int)peek.cls, peek.number);

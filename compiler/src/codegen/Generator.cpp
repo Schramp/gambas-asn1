@@ -2483,7 +2483,9 @@ SequenceSpec Generator::emit_sequence_definition(const ast::TypeDef& def, TypeOu
             spec.member_group_optional.assign(spec.members.size(), false);
             for (std::size_t k = 0; k < sm_ext.size(); ++k) {
                 const int idx = first_ext + static_cast<int>(k);
-                spec.member_group_optional[idx] = sm_ext[k]->group_optional;
+                // A single addition is optional (X.691 §18.9); false past
+                // ext_at then marks a mandatory group member (X.680 §24.12).
+                spec.member_group_optional[idx] = sm_ext[k]->ext_group == 0 || sm_ext[k]->group_optional;
                 const bool continues = k > 0 && sm_ext[k]->ext_group != 0 &&
                                        sm_ext[k]->ext_group == sm_ext[k - 1]->ext_group;
                 if (continues) {

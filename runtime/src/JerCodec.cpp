@@ -1241,6 +1241,10 @@ struct ChoiceJerHandler final : IJerTypeHandler {
     ///        version fails with choice_unknown_encode_error: it is an
     ///        unsupported extension, kept for inspection, which no encoder
     ///        writes (X.680 §52.1).
+    /// @param codec  The codec, for the alternative's own encode.
+    /// @param s      Output stream; marked failed as described.
+    /// @param def    The CHOICE type (def.choice_spec non-null).
+    /// @param src    The ChoiceInterface to write.
     void encode(const JerCodec& codec, JerEncodeStream& s,
                 const TypeDescriptor& def, const Asn1Object* src) const override {
         auto& os = s.os();

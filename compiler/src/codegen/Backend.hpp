@@ -809,7 +809,7 @@ struct SequenceSpec : TaggedTypeSpec {
     // member is its own unit.
     std::vector<int>  ext_unit_ends;          // per unit: one past its last member index
     std::vector<bool> ext_unit_is_group;      // per unit: an ExtensionAdditionGroup
-    std::vector<bool> member_group_optional;  // per member: declared OPTIONAL/DEFAULT inside its group
+    std::vector<bool> member_group_optional;  // per member: declared OPTIONAL/DEFAULT inside its group; true for a single extension addition
 };
 
 /// @brief Backend-agnostic decision for one CHOICE alternative, built in one
