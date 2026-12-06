@@ -95,7 +95,9 @@ pub struct SequenceSpec {
     /// member is its own unit.
     pub ext_units: &'static [ExtUnit],
     /// Per member (table order): declared OPTIONAL/DEFAULT inside its
-    /// extension addition group. Empty when there are no groups.
+    /// extension addition group; true for a single extension addition, so
+    /// false past `ext_at` marks a mandatory group member. Empty when there
+    /// are no groups.
     pub group_member_optional: &'static [bool],
     /// Indices into `members` of the contained fields, decoded after all
     /// members (`containing::decode_contained_members`).
@@ -384,24 +386,18 @@ pub(crate) fn encoded_member(obj: &dyn Asn1Seq, i: usize) -> MemberRef<'_> {
 }
 
 /// @brief Whether member `i` is declared without OPTIONAL/DEFAULT inside an
-///        extension addition group (X.680 §24.12). Walks the `ext_units`
-///        table, which starts at `ext_at`; only reached for an extension
-///        member of a type that has groups.
+///        extension addition group (X.680 §24.12). A schema fact the
+///        compiler puts in the table: `group_member_optional` is false for
+///        an extension member only when it is such a member (a single
+///        extension addition counts as optional).
 /// @param spec  The SEQUENCE/SET table.
 /// @param i     Member index.
 /// @return True for a mandatory group member.
 fn mandatory_group_member(spec: &SequenceSpec, i: usize) -> bool {
-    if spec.ext_units.is_empty() || spec.ext_at < 0 || spec.group_member_optional.get(i).copied().unwrap_or(true) {
-        return false;
-    }
-    let mut begin = spec.ext_at as usize;
-    for u in spec.ext_units {
-        if i >= begin && i < u.end {
-            return u.group;
-        }
-        begin = u.end;
-    }
-    false
+    !spec.ext_units.is_empty()
+        && spec.ext_at >= 0
+        && i >= spec.ext_at as usize
+        && !spec.group_member_optional.get(i).copied().unwrap_or(true)
 }
 
 /// @brief Encode error for a CHOICE with no known alternative to write:

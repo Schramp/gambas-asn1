@@ -86,7 +86,9 @@ static void test_ber() {
     check("v1 decodes v2 alternative d", ber_dec(wire, MsgV1::asn_DEF, &m1));
     check("  ...nothing selected, extension kept",
           m1._present == 0 && m1.unknown_extension()
-          && m1.unknown_extension()->origin == ChoiceUnknownExtension::Origin::Ber);
+          && m1.unknown_extension()->origin() == ChoiceUnknownExtension::Origin::Ber);
+    check("  ...BER origin: tag set, no index",
+          m1.unknown_extension()->tag() && !m1.unknown_extension()->index());
     bool failed = false;
     ber_enc(MsgV1::asn_DEF, &m1, &failed);
     check("  ...BER encode fails (unsupported extension)", failed);
@@ -95,7 +97,7 @@ static void test_ber() {
     check("  ...XER encode fails", xer_fails(MsgV1::asn_DEF, &m1));
     MsgV1 copy = m1;
     check("  ...copy keeps it", copy.unknown_extension()
-                                && copy.unknown_extension()->bytes.size() == m1.unknown_extension()->bytes.size());
+                                && copy.unknown_extension()->bytes().size() == m1.unknown_extension()->bytes().size());
     MsgV1 moved = std::move(copy);
     check("  ...move keeps it", moved.unknown_extension() && !copy.unknown_extension());
     m1.set_present(MsgV1::PR::a);
@@ -109,8 +111,13 @@ static void test_per() {
     MsgV1 m1;
     check("v1 decodes v2 alternative d", per_dec(wire, MsgV1::asn_DEF, &m1));
     check("  ...kept as extension index 1",
-          m1.unknown_extension() && m1.unknown_extension()->origin == ChoiceUnknownExtension::Origin::Per
-          && m1.unknown_extension()->index == 1);
+          m1.unknown_extension() && m1.unknown_extension()->origin() == ChoiceUnknownExtension::Origin::Per
+          && m1.unknown_extension()->index() == 1);
+    check("  ...PER origin: no tag", !m1.unknown_extension()->tag());
+    auto d_wire = per_enc(MsgV2D::asn_DEF, &m2.d());
+    auto kept = m1.unknown_extension()->bytes();
+    check("  ...kept octets are alternative d's open-type contents",
+          std::vector<uint8_t>(kept.begin(), kept.end()) == d_wire);
     bool failed = false;
     per_enc(MsgV1::asn_DEF, &m1, &failed);
     check("  ...PER encode fails (unsupported extension)", failed);
@@ -122,6 +129,10 @@ static void test_per() {
     auto kw = per_enc(MsgV1::asn_DEF, &known);
     check("known alternative after unknown decodes", per_dec(kw, MsgV1::asn_DEF, &m1)
                                                   && m1._present == 2 && !m1.unknown_extension());
+    std::vector<uint8_t> cut(wire.begin(), wire.end() - 1);
+    check("truncated unknown alternative fails to decode", !per_dec(cut, MsgV1::asn_DEF, &m1));
+    check("  ...previous alternative left as it was",
+          m1._present == 2 && !m1.unknown_extension() && m1.b() == Boolean{true});
 }
 
 static void test_positions() {

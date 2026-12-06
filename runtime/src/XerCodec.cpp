@@ -608,8 +608,12 @@ struct AnyXerHandler final : IXerTypeHandler {
 /// @brief Store an XER/JER ENUMERATED identifier: the matching item, or for
 ///        an extensible type an unknown item (X.680 §52.1; X.693 §8.6.1,
 ///        §8.6.4: a BASIC-XER decoder accepts unknown enumerations).
+/// @param def   The ENUMERATED type (def.enum_spec non-null).
+/// @param ev    Destination value.
+/// @param name  The identifier read.
 /// @return False when the identifier is no item of a non-extensible type.
-static bool set_enum_identifier(const EnumSpec& spec, EnumValue& ev, std::string_view name) {
+static bool set_enum_identifier(const TypeDescriptor& def, EnumValue& ev, std::string_view name) {
+    const EnumSpec& spec = *def.enum_spec;
     for (int i = 0; i < spec.count; ++i) {
         if (name == spec.entries[i].name) {
             detail::RuntimeAccess::set_item(ev, spec.entries[i].value);
@@ -617,6 +621,9 @@ static bool set_enum_identifier(const EnumSpec& spec, EnumValue& ev, std::string
         }
     }
     if (!spec.extensible) return false;
+    if (detail::trace_unknown_kept())
+        std::fprintf(stderr, "[UNKNOWN-EXT-KEEP] XER %s: ENUMERATED identifier \"%.*s\" — kept\n",
+                     def.name, static_cast<int>(name.size()), name.data());
     detail::RuntimeAccess::set_identifier(ev);
     return true;
 }
@@ -673,7 +680,7 @@ struct EnumeratedXerHandler final : IXerTypeHandler {
         auto close_outer = xer_detail::consume_tag(s);
         if (!close_outer.closing || close_outer.name != def.name)
             return decode_err(DecodeError(std::string("XER: expected </") + def.name + ">"));
-        if (set_enum_identifier(*def.enum_spec, *static_cast<EnumValue*>(dest), inner.name))
+        if (set_enum_identifier(def, *static_cast<EnumValue*>(dest), inner.name))
             return decode_ok();
         return decode_err(DecodeError("XER: unknown enum value: " + inner.name));
     }
@@ -694,7 +701,10 @@ static bool xer_value_list_element(const TypeDescriptor& edef) {
 struct SeqOfXerHandler final : IXerTypeHandler {
     /// @brief Write a SEQUENCE OF / SET OF as \c <name> + its elements +
     ///        \c </name>: an XMLDelimitedItemList (one element per line), or
-    ///        for BOOLEAN/ENUMERATED/NULL elements an XMLValueList.
+    ///        for BOOLEAN/ENUMERATED/NULL elements an XMLValueList. An
+    ///        ENUMERATED element holding an item of a newer schema version
+    ///        has no identifier to write and fails the encode (X.680 §52.1:
+    ///        kept for inspection only).
     /// @see X.680 §25.3-§25.11, X.693 §9.3.
     void encode(const XerCodec& codec, XerEncodeStream& s,
                 const TypeDescriptor& def, const Asn1Object* src) const override {
@@ -727,6 +737,17 @@ struct SeqOfXerHandler final : IXerTypeHandler {
             os << s.indent() << "</" << def.name << ">\n";
         }
     }
+    /// @brief Read a SEQUENCE OF / SET OF written by encode(): an
+    ///        XMLDelimitedItemList, or an XMLValueList for BOOLEAN /
+    ///        ENUMERATED / NULL elements (X.693 §9.3). An ENUMERATED element
+    ///        whose identifier the type does not define is kept as an unknown
+    ///        item when the type is extensible (X.680 §52.1, X.693 §8.6.4),
+    ///        and is an error otherwise.
+    /// @param codec  The codec, for the elements' own decode.
+    /// @param s      Input stream positioned at the opening tag.
+    /// @param def    The SEQUENCE OF / SET OF type.
+    /// @param dest   The SeqOfBase to fill.
+    /// @return The first error, if any.
     DecodeResult decode(const XerCodec& codec, XerDecodeStream& s,
                         const TypeDescriptor& def, Asn1Object* dest) const override {
         {
@@ -763,7 +784,7 @@ struct SeqOfXerHandler final : IXerTypeHandler {
                     if (!cl.closing || cl.name != vt.name)
                         return decode_err(DecodeError("XER SEQOF ENUM: malformed value tag"));
                 }
-                if (!set_enum_identifier(*edef.enum_spec, *static_cast<EnumValue*>(eptr), vt.name))
+                if (!set_enum_identifier(edef, *static_cast<EnumValue*>(eptr), vt.name))
                     return decode_err(DecodeError("XER SEQOF ENUM: unknown value: " + vt.name));
             } else {
                 // X.693 §12: use declared element name when set, else edef.name
@@ -1026,6 +1047,16 @@ struct SequenceXerHandler final : IXerTypeHandler {
 };
 
 struct ChoiceXerHandler final : IXerTypeHandler {
+    /// @brief Write a CHOICE as its selected alternative's element inside
+    ///        \c <name> (X.693 §9.3, X.680 §29). A CHOICE with nothing
+    ///        selected fails the encode; one holding an alternative of a
+    ///        newer schema version fails with choice_unknown_encode_error:
+    ///        it is an unsupported extension, kept for inspection, which no
+    ///        encoder writes (X.680 §52.1).
+    /// @param codec  The codec, for the alternative's own encode.
+    /// @param s      Output stream; marked failed as described.
+    /// @param def    The CHOICE type (def.choice_spec non-null).
+    /// @param src    The ChoiceInterface to write.
     void encode(const XerCodec& codec, XerEncodeStream& s,
                 const TypeDescriptor& def, const Asn1Object* src) const override {
         auto& os = s.os();

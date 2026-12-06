@@ -137,7 +137,7 @@ public final class ValuePrinter {
             return;
         }
         sb.append("/* unknown extension ")
-                .append(ext.origin() == Asn1Choice.UnknownExtension.Origin.BER ? ext.tag().toString() : "#" + ext.index())
+                .append(ext.tag().map(Object::toString).orElseGet(() -> "#" + ext.index().getAsLong()))
                 .append(" */ ");
         octets(ext.bytes(), sb);
     }

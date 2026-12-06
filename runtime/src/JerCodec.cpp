@@ -976,6 +976,9 @@ struct EnumeratedJerHandler final : IJerTypeHandler {
                 }
             }
             if (spec.extensible) {
+                if (detail::trace_unknown_kept())
+                    std::fprintf(stderr, "[UNKNOWN-EXT-KEEP] JER %s: ENUMERATED identifier \"%s\" — kept\n",
+                                 def.name, name.c_str());
                 detail::RuntimeAccess::set_identifier(ev);
                 return decode_ok();
             }
@@ -1232,6 +1235,16 @@ struct SequenceJerHandler final : IJerTypeHandler {
 
 // CHOICE → json: {"alternativeName": value} (X.697 §11)
 struct ChoiceJerHandler final : IJerTypeHandler {
+    /// @brief Write a CHOICE as a one-member object naming the selected
+    ///        alternative (X.697 §11). A CHOICE with nothing selected fails
+    ///        the encode; one holding an alternative of a newer schema
+    ///        version fails with choice_unknown_encode_error: it is an
+    ///        unsupported extension, kept for inspection, which no encoder
+    ///        writes (X.680 §52.1).
+    /// @param codec  The codec, for the alternative's own encode.
+    /// @param s      Output stream; marked failed as described.
+    /// @param def    The CHOICE type (def.choice_spec non-null).
+    /// @param src    The ChoiceInterface to write.
     void encode(const JerCodec& codec, JerEncodeStream& s,
                 const TypeDescriptor& def, const Asn1Object* src) const override {
         auto& os = s.os();

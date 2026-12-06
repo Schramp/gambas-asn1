@@ -120,6 +120,22 @@ int main() {
     { HasPct h{}; h.v = 50;  expect_rt("PercentInt valid roundtrip   → 0", h, HasPct::asn_DEF, 0); }
     { HasColor h{}; h.v = Color::red;                         expect_rt("Color red roundtrip          → 0", h, HasColor::asn_DEF, 0); }
     { HasColor h{}; h.v = Color(static_cast<Color::Enm>(99)); expect_rt("Color 99 roundtrip (number)  → 1 (encode refuses it)", h, HasColor::asn_DEF, 1); }
+    // ENUMERATED: a bare number outside the items of a non-extensible type
+    // is stored and reported by the decoder (store_decoded_enum).
+    {
+        reset_validate_fail_count();
+        const std::string json = R"({"v":99})";
+        HasColor out{};
+        { JerDecodeStream ds{json}; (void)JerCodec::instance().decode(ds, HasColor::asn_DEF, &out); }
+        const auto got = validate_fail_count();
+        if (got != 1 || out.v.value() != 99) {
+            std::printf("  \033[31mFAIL\033[0m  Color 99 JER decode — expected 1 fail and value 99, got %llu, %ld\n",
+                        got, out.v.value());
+            ++failures;
+        } else {
+            std::printf("  \033[32mPASS\033[0m  Color 99 JER decode (number) → 1 (decoder reports it)\n");
+        }
+    }
     { HasPct h{}; h.v = 200; expect_rt("PercentInt invalid roundtrip → 2", h, HasPct::asn_DEF, 2); }
     { HasTiny h{}; h.v = OctetString{std::vector<uint8_t>{1,2,3}}; expect_rt("TinyBlob valid (size 3)  → 0", h, HasTiny::asn_DEF, 0); }
     { HasTiny h{}; h.v = OctetString{std::vector<uint8_t>{1}};     expect_rt("TinyBlob invalid (size 1)→ 2", h, HasTiny::asn_DEF, 2); }

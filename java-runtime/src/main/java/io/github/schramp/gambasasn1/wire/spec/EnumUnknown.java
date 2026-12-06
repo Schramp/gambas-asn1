@@ -40,21 +40,21 @@ public final class EnumUnknown {
         return value;
     }
 
-    /** A number that is no item, read from BER or a JER/XER bare number. Decoders only. */
-    public static EnumUnknown ofValue(long v) {
-        RuntimeOnly.check("EnumUnknown.ofValue");
+    /** A number that is no item, read from BER or a JER/XER bare number. Decoders only ({@link RuntimeKey}). */
+    public static EnumUnknown ofValue(RuntimeKey key, long v) {
+        RuntimeKey.require(key, "EnumUnknown.ofValue");
         return new EnumUnknown(Kind.VALUE, v);
     }
 
-    /** An extension ordinal past the known items, read from PER. Decoders only. */
-    public static EnumUnknown ofOrdinal(long ordinal) {
-        RuntimeOnly.check("EnumUnknown.ofOrdinal");
+    /** An extension ordinal past the known items, read from PER. Decoders only ({@link RuntimeKey}). */
+    public static EnumUnknown ofOrdinal(RuntimeKey key, long ordinal) {
+        RuntimeKey.require(key, "EnumUnknown.ofOrdinal");
         return new EnumUnknown(Kind.ORDINAL, ordinal);
     }
 
-    /** An identifier the type does not define, read from XER or JER. Decoders only. */
-    public static EnumUnknown ofIdentifier() {
-        RuntimeOnly.check("EnumUnknown.ofIdentifier");
+    /** An identifier the type does not define, read from XER or JER. Decoders only ({@link RuntimeKey}). */
+    public static EnumUnknown ofIdentifier(RuntimeKey key) {
+        RuntimeKey.require(key, "EnumUnknown.ofIdentifier");
         return new EnumUnknown(Kind.IDENTIFIER, 0);
     }
 
@@ -93,18 +93,19 @@ public final class EnumUnknown {
     /**
      * Stores a decoded number: an item as is, any other number of an
      * extensible type as an unknown {@link Kind#VALUE}, which only the
-     * runtime's decoders may create (refused for any other caller, like the
-     * factories); a non-extensible type refuses it.
+     * runtime's decoders may create (refused without the {@link RuntimeKey},
+     * like the factories); a non-extensible type refuses it.
      *
+     * @param key  the runtime's key, needed only to store an unknown item
      * @param slot the destination value
      * @param spec the type's table
      * @param v    the decoded number
      * @return false when the slot refused the number
      */
-    public static boolean setNumber(EnumSlot slot, EnumSpec spec, long v) {
+    public static boolean setNumber(RuntimeKey key, EnumSlot slot, EnumSpec spec, long v) {
         if (slot.enumSet(v)) return true;
         if (!spec.extensible()) return false;
-        RuntimeOnly.check("EnumUnknown.setNumber");
+        RuntimeKey.require(key, "EnumUnknown.setNumber");
         return slot.enumSetUnknown(new EnumUnknown(Kind.VALUE, v));
     }
 }

@@ -85,7 +85,9 @@ pub enum UnknownOrigin {
 ///
 /// BER carries the alternative's TLV: `tag()` (constructed bit included) and
 /// `bytes()`, its contents octets. PER carries the extension index past the
-/// known alternatives (X.691 §23) and the open-type octets (§11.2).
+/// known alternatives (X.691 §23) and the open-type octets (§11.2). Each codec
+/// carries only one of tag and index, so `tag()` is `Some` for a BER
+/// alternative only and `index()` for a PER one only.
 ///
 /// An unsupported extension, kept for inspection only: only this crate's
 /// decoders create one (there is no public
@@ -94,34 +96,49 @@ pub enum UnknownOrigin {
 /// addition; anywhere else the encode fails.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct UnknownExtension {
-    origin: UnknownOrigin,
-    tag: Tag,
-    index: i64,
+    key: Key,
     bytes: Vec<u8>,
+}
+
+/// What identifies the alternative on the wire: one per codec, never both.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Key {
+    Ber(Tag),
+    Per(i64),
 }
 
 impl UnknownExtension {
     /// @brief A BER alternative: its TLV's tag and contents octets.
     pub(crate) fn ber(tag: Tag, bytes: Vec<u8>) -> Self {
-        UnknownExtension { origin: UnknownOrigin::Ber, tag, index: 0, bytes }
+        UnknownExtension { key: Key::Ber(tag), bytes }
     }
     /// @brief A PER alternative: its extension index and open-type octets.
     pub(crate) fn per(index: i64, bytes: Vec<u8>) -> Self {
-        UnknownExtension { origin: UnknownOrigin::Per, tag: Tag::context(0, false), index, bytes }
+        UnknownExtension { key: Key::Per(index), bytes }
     }
     /// @brief Codec it was read from.
-    pub fn origin(&self) -> UnknownOrigin { self.origin }
-    /// @brief BER: the TLV's tag.
-    pub fn tag(&self) -> Tag { self.tag }
-    /// @brief PER: extension index past the known alternatives.
-    pub fn index(&self) -> i64 { self.index }
+    pub fn origin(&self) -> UnknownOrigin {
+        match self.key {
+            Key::Ber(_) => UnknownOrigin::Ber,
+            Key::Per(_) => UnknownOrigin::Per,
+        }
+    }
+    /// @brief BER: the TLV's tag (X.690 §8.1.2); `None` for a PER alternative.
+    pub fn tag(&self) -> Option<Tag> {
+        match self.key { Key::Ber(t) => Some(t), Key::Per(_) => None }
+    }
+    /// @brief PER: extension index past the known alternatives (X.691 §23);
+    ///        `None` for a BER alternative.
+    pub fn index(&self) -> Option<i64> {
+        match self.key { Key::Per(i) => Some(i), Key::Ber(_) => None }
+    }
     /// @brief BER contents octets / PER open-type octets.
     pub fn bytes(&self) -> &[u8] { &self.bytes }
     /// @brief Name of the codec it was read from, for messages.
     pub fn origin_name(&self) -> &'static str {
-        match self.origin {
-            UnknownOrigin::Ber => "BER",
-            UnknownOrigin::Per => "PER",
+        match self.key {
+            Key::Ber(_) => "BER",
+            Key::Per(_) => "PER",
         }
     }
 }
