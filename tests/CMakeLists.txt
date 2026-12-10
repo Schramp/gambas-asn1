@@ -951,6 +951,8 @@ add_custom_command(
             ${CHOICE_UNKNOWN_GEN_DIR}/HolderV1.hpp ${CHOICE_UNKNOWN_GEN_DIR}/HolderV1.cpp
             ${CHOICE_UNKNOWN_GEN_DIR}/HolderV2.hpp ${CHOICE_UNKNOWN_GEN_DIR}/HolderV2.cpp
             ${CHOICE_UNKNOWN_GEN_DIR}/MandatoryV1.hpp ${CHOICE_UNKNOWN_GEN_DIR}/MandatoryV1.cpp
+            ${CHOICE_UNKNOWN_GEN_DIR}/MixedHolderV1.hpp ${CHOICE_UNKNOWN_GEN_DIR}/MixedHolderV1.cpp
+            ${CHOICE_UNKNOWN_GEN_DIR}/MixedHolderV2.hpp ${CHOICE_UNKNOWN_GEN_DIR}/MixedHolderV2.cpp
             ${CHOICE_UNKNOWN_GEN_DIR}/MandatoryV2.hpp ${CHOICE_UNKNOWN_GEN_DIR}/MandatoryV2.cpp
             ${CHOICE_UNKNOWN_GEN_DIR}/ListV1.hpp ${CHOICE_UNKNOWN_GEN_DIR}/ListV1.cpp
             ${CHOICE_UNKNOWN_GEN_DIR}/ListV2.hpp ${CHOICE_UNKNOWN_GEN_DIR}/ListV2.cpp
@@ -970,6 +972,8 @@ add_executable(test_choice_unknown seq/test_choice_unknown.cpp
     ${CHOICE_UNKNOWN_GEN_DIR}/HolderV1.cpp
     ${CHOICE_UNKNOWN_GEN_DIR}/HolderV2.cpp
     ${CHOICE_UNKNOWN_GEN_DIR}/MandatoryV1.cpp
+    ${CHOICE_UNKNOWN_GEN_DIR}/MixedHolderV1.cpp
+    ${CHOICE_UNKNOWN_GEN_DIR}/MixedHolderV2.cpp
     ${CHOICE_UNKNOWN_GEN_DIR}/MandatoryV2.cpp
     ${CHOICE_UNKNOWN_GEN_DIR}/ListV1.cpp
     ${CHOICE_UNKNOWN_GEN_DIR}/ListV2.cpp

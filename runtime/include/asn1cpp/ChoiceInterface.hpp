@@ -184,16 +184,14 @@ inline std::string choice_unknown_encode_error(const char* type_name, const Choi
 }
 
 /// @brief Whether member \p i is declared without OPTIONAL/DEFAULT inside an
-///        extension addition group (X.680 §24.12). A schema fact the
-///        compiler puts in the table: \c group_member_optional is false for
-///        an extension member only when it is such a member (a single
-///        extension addition counts as optional). Reached only for a member
-///        holding a CHOICE alternative of a newer schema version.
+///        extension addition group (X.680 §25.13), read from the table's
+///        \c group_member_mandatory. Reached only for a member holding a
+///        CHOICE alternative of a newer schema version.
 /// @param spec  The SEQUENCE/SET table.
 /// @param i     Member index.
 /// @return True for a mandatory group member.
 inline bool mandatory_group_member(const SequenceSpec& spec, int i) {
-    return spec.ext_unit_count > 0 && spec.ext_at >= 0 && i >= spec.ext_at && !spec.group_member_optional[i];
+    return spec.group_member_mandatory && spec.group_member_mandatory[i];
 }
 
 /// @brief Whether an encoder writes OPTIONAL, DEFAULT or extension member
@@ -202,7 +200,7 @@ inline bool mandatory_group_member(const SequenceSpec& spec, int i) {
 ///        unsupported extension (X.680 §52.1), so encoders leave the member
 ///        out; where the CHOICE is mandatory its own encoder fails instead.
 ///        A mandatory member of an extension addition group counts as
-///        mandatory: a present group carries all of them (X.680 §24.12), so
+///        mandatory: a present group carries all of them (X.680 §25.13), so
 ///        it is reported as written and its CHOICE encoder fails the encode
 ///        rather than a partial group being written. Forced inline: it runs
 ///        once per OPTIONAL member on every encode.

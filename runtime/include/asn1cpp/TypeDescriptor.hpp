@@ -249,12 +249,17 @@ struct SequenceSpec {
     int         ext_unit_count = 0;
     const int*  ext_unit_end = nullptr;          ///< Per unit: one past its last member index.
     const bool* ext_unit_group = nullptr;        ///< Per unit: an extension addition group.
-    const bool* group_member_optional = nullptr; ///< Per member: declared OPTIONAL/DEFAULT inside its group; true for a single extension addition, so false past ext_at means a mandatory group member.
+    const bool* group_member_optional = nullptr; ///< Per member: declared OPTIONAL/DEFAULT inside its group.
     /// Indices into \c members[] of the contained fields (X.682 §11 /
     /// --container-config), decoded after all members (see
     /// \c decode_contained_members). 0 = none.
     int         contained_count = 0;
     const int*  contained_members = nullptr;
+    /// Per member: inside an extension addition group and not marked
+    /// OPTIONAL/DEFAULT, so present whenever its group is (X.680 §25.13).
+    /// Set only with the extension units. Last, so a table generated
+    /// without it leaves it null: no member counts as mandatory.
+    const bool* group_member_mandatory = nullptr;
 };
 
 /// @brief One BER dispatch entry: maps one BER tag to a CHOICE alternative index.

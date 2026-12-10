@@ -46,17 +46,14 @@ public interface Asn1Seq {
 
     /**
      * Whether member {@code index} is declared without OPTIONAL/DEFAULT
-     * inside an extension addition group (X.680 §24.12). A schema fact the
-     * compiler puts in the table: {@code groupMemberOptional} is false for an
-     * extension member only when it is such a member (a single extension
-     * addition counts as optional).
+     * inside an extension addition group (X.680 §25.13), read from the
+     * table's {@code groupMemberMandatory}.
      *
      * @param spec  the SEQUENCE/SET table
      * @param index the member
      * @return true for a mandatory group member
      */
     private static boolean mandatoryGroupMember(SequenceSpec spec, int index) {
-        return !spec.extUnits().isEmpty() && spec.extAt() >= 0 && index >= spec.extAt()
-                && index < spec.groupMemberOptional().size() && !spec.groupMemberOptional().get(index);
+        return index < spec.groupMemberMandatory().size() && spec.groupMemberMandatory().get(index);
     }
 }
