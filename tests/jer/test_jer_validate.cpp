@@ -126,11 +126,12 @@ int main() {
         reset_validate_fail_count();
         const std::string json = R"({"v":99})";
         HasColor out{};
-        { JerDecodeStream ds{json}; (void)JerCodec::instance().decode(ds, HasColor::asn_DEF, &out); }
+        bool decoded = false;
+        { JerDecodeStream ds{json}; decoded = JerCodec::instance().decode(ds, HasColor::asn_DEF, &out).has_value(); }
         const auto got = validate_fail_count();
-        if (got != 1 || out.v.value() != 99) {
-            std::printf("  \033[31mFAIL\033[0m  Color 99 JER decode — expected 1 fail and value 99, got %llu, %ld\n",
-                        got, out.v.value());
+        if (!decoded || got != 1 || out.v.value() != 99) {
+            std::printf("  \033[31mFAIL\033[0m  Color 99 JER decode — expected decode OK, 1 fail, value 99; got %s, %llu, %ld\n",
+                        decoded ? "OK" : "error", got, out.v.value());
             ++failures;
         } else {
             std::printf("  \033[32mPASS\033[0m  Color 99 JER decode (number) → 1 (decoder reports it)\n");

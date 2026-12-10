@@ -1400,6 +1400,14 @@ struct ChoiceBerHandler final : IBerTypeHandler {
         }
 
         no_match:
+        if (debug_flags() & DBG_BER_CHOICE) {
+            std::fprintf(stderr, "[CHOICE-MISS] %s: peek cls=%d num=%u; alternatives:",
+                def.name, (int)peek.cls, peek.number);
+            for (int i = 0; i < spec.count; ++i)
+                std::fprintf(stderr, " [%d]%u",
+                    (int)spec.alternatives[i].tag.cls, spec.alternatives[i].tag.number);
+            std::fprintf(stderr, "%s\n", spec.ext_at >= 0 ? " (extensible: kept)" : "");
+        }
         if (spec.ext_at >= 0) {
             if (detail::trace_unknown_kept())
                 std::fprintf(stderr, "[UNKNOWN-EXT-KEEP] BER %s: CHOICE alternative tag cls=%d num=%u — kept\n",
@@ -1408,14 +1416,6 @@ struct ChoiceBerHandler final : IBerTypeHandler {
             if (!unknown) return decode_err(unknown.error());
             detail::RuntimeAccess::set_ber(*ch, unknown->tag, unknown->value);
             return decode_ok();
-        }
-        if (debug_flags() & DBG_BER_CHOICE) {
-            std::fprintf(stderr, "[CHOICE-MISS] %s: peek cls=%d num=%u; alternatives:",
-                def.name, (int)peek.cls, peek.number);
-            for (int i = 0; i < spec.count; ++i)
-                std::fprintf(stderr, " [%d]%u",
-                    (int)spec.alternatives[i].tag.cls, spec.alternatives[i].tag.number);
-            std::fprintf(stderr, "\n");
         }
         return decode_err(DecodeError(
             std::string("BerCodec: no matching CHOICE alternative for ") + def.name));
