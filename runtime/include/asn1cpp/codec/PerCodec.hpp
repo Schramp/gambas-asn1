@@ -200,31 +200,39 @@ public:
         return result;
     }
 
+    /// @brief Whole octets left to read from the current bit position.
+    std::size_t remaining_octets() const {
+        const std::size_t used = static_cast<std::size_t>(byte_pos_) + (bit_pos_ ? 1u : 0u);
+        return used >= buf_.size() ? 0 : buf_.size() - used;
+    }
+
     /// @brief Read and consume \p n whole octets into \p out in one step:
     ///        a memcpy at an octet boundary, else two shifts per octet. Used
-    ///        for the octets of an open type or OCTET STRING (X.691 §11.2,
-    ///        §17), instead of one get_bits(8) per octet.
+    ///        by per_detail::append_octets for open types (X.691 §11.2) and
+    ///        OCTET STRING contents (§17), instead of one get_bits(8) per octet.
     /// @param out  Destination of \p n octets.
     /// @param n    Number of octets.
     /// @return The error when fewer than \p n octets remain; nothing is consumed then.
     DecodeResult get_octets(uint8_t* out, std::size_t n) {
-        const std::size_t avail = buf_.size() - static_cast<std::size_t>(byte_pos_) - (bit_pos_ ? 1u : 0u);
-        if (static_cast<std::size_t>(byte_pos_) >= buf_.size() || n > avail) {
-            if (n == 0) return decode_ok();
+        if (n > remaining_octets()) {
             if (debug_flags() & DBG_PER)
                 std::fprintf(stderr, "[PER-DEC] @%4d +%zu octets EOF (total=%d)\n", bit_pos(), n, total_bits());
             return decode_err(DecodeError("PER: unexpected end of data"));
         }
+        if (n == 0) return decode_ok();
         const uint8_t* src = buf_.data() + byte_pos_;
         if (bit_pos_ == 0) {
-            if (n) std::memcpy(out, src, n);
+            std::memcpy(out, src, n);
         } else {
             const int sh = bit_pos_;
             for (std::size_t i = 0; i < n; ++i)
                 out[i] = static_cast<uint8_t>((src[i] << sh) | (src[i + 1] >> (8 - sh)));
         }
-        if (debug_flags() & DBG_PER)
-            std::fprintf(stderr, "[PER-DEC] @%4d +%zu octets\n", bit_pos(), n);
+        if (debug_flags() & DBG_PER) {
+            std::fprintf(stderr, "[PER-DEC] @%4d +%zu octets:", bit_pos(), n);
+            for (std::size_t i = 0; i < n; ++i) std::fprintf(stderr, " %02x", out[i]);
+            std::fprintf(stderr, "\n");
+        }
         byte_pos_ += static_cast<int>(n);
         return decode_ok();
     }
@@ -339,23 +347,33 @@ inline void put_octets(PerEncodeStream& stream, const uint8_t* data, std::size_t
     });
 }
 
+/// @brief Append \p m octets from \p stream to \p out (a byte container
+///        with resize/data: \c std::vector<uint8_t>, \c std::string). The
+///        count is checked against the input first, so a length determinant
+///        larger than the input allocates nothing.
+/// @param stream  Stream positioned at the octets.
+/// @param out     Container the octets are appended to; unchanged on error.
+/// @param m       Number of octets.
+/// @return The error when fewer than \p m octets remain.
+template<typename Out>
+inline DecodeResult append_octets(PerDecodeStream& stream, Out& out, std::size_t m) {
+    if (m > stream.remaining_octets())
+        return stream.get_octets(nullptr, m);  // reports the end of data
+    const std::size_t at = out.size();
+    out.resize(at + m);
+    return stream.get_octets(reinterpret_cast<uint8_t*>(out.data()) + at, m);
+}
+
 /// @brief Decode counterpart of put_octets(), appending the octets to \p out
-///        (a byte container with resize/data: \c std::vector<uint8_t>,
-///        \c std::string). Length determinant and fragments per X.691 §11.9;
-///        each fragment's octets are read in one step.
+///        (see append_octets). Length determinant and fragments per X.691
+///        §11.9; each fragment's octets are read in one step.
 /// @param stream  Stream positioned at the length determinant.
 /// @param out     Container the octets are appended to.
 /// @return The read error, if any; \p out then holds the octets of the
 ///         fragments read completely.
 template<typename Out>
 inline DecodeResult get_octets_into(PerDecodeStream& stream, Out& out) {
-    auto n = get_length_and_items(stream, [&](std::size_t m) -> DecodeResult {
-        const std::size_t at = out.size();
-        out.resize(at + m);
-        auto r = stream.get_octets(reinterpret_cast<uint8_t*>(out.data()) + at, m);
-        if (!r) out.resize(at);
-        return r;
-    });
+    auto n = get_length_and_items(stream, [&](std::size_t m) { return append_octets(stream, out, m); });
     if (!n) return decode_err(n.error());
     return decode_ok();
 }
@@ -370,14 +388,14 @@ inline Expected<std::vector<uint8_t>, DecodeError> get_octets(PerDecodeStream& s
     return out;
 }
 
+/// @brief Read \p n octets (a known-length field, e.g. a fixed-size OCTET STRING).
+/// @param stream  Stream positioned at the octets.
+/// @param n       Number of octets.
+/// @return The octets, or the read error.
 inline Expected<std::vector<uint8_t>, DecodeError> read_bytes(PerDecodeStream& stream, std::size_t n) {
     std::vector<uint8_t> out;
-    out.reserve(n);
-    for (std::size_t i = 0; i < n; ++i) {
-        auto b = stream.get_bits(8);
-        if (!b) return make_unexpected<std::vector<uint8_t>, DecodeError>(b.error());
-        out.push_back(static_cast<uint8_t>(*b));
-    }
+    if (auto r = append_octets(stream, out, n); !r)
+        return make_unexpected<std::vector<uint8_t>, DecodeError>(r.error());
     return out;
 }
 

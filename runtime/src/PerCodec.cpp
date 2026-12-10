@@ -657,14 +657,8 @@ public:
     DecodeResult decode(const PerCodec&, PerDecodeStream& stream,
                         const TypeDescriptor& def, Asn1Object* dest) const override {
         std::vector<uint8_t> bytes;
-        auto len_r = decode_ext_size_and_items(stream, def.constraints, [&](std::size_t m) -> DecodeResult {
-            bytes.reserve(bytes.size() + m);
-            for (std::size_t i = 0; i < m; ++i) {
-                auto b = stream.get_bits(8);
-                if (!b) return decode_err(b.error());
-                bytes.push_back(static_cast<uint8_t>(*b));
-            }
-            return decode_ok();
+        auto len_r = decode_ext_size_and_items(stream, def.constraints, [&](std::size_t m) {
+            return per_detail::append_octets(stream, bytes, m);
         });
         if (!len_r) return decode_err(len_r.error());
         *static_cast<OctetString*>(dest) = OctetString{std::move(bytes)};
@@ -692,14 +686,8 @@ public:
     DecodeResult decode(const PerCodec&, PerDecodeStream& stream,
                         const TypeDescriptor& def, Asn1Object* dest) const override {
         std::vector<uint8_t> bytes;
-        auto len_r = decode_ext_size_and_items(stream, def.constraints, [&](std::size_t m) -> DecodeResult {
-            bytes.reserve(bytes.size() + m);
-            for (std::size_t i = 0; i < m; ++i) {
-                auto b = stream.get_bits(8);
-                if (!b) return decode_err(b.error());
-                bytes.push_back(static_cast<uint8_t>(*b));
-            }
-            return decode_ok();
+        auto len_r = decode_ext_size_and_items(stream, def.constraints, [&](std::size_t m) {
+            return per_detail::append_octets(stream, bytes, m);
         });
         if (!len_r) return decode_err(len_r.error());
         static_cast<ContainedBase*>(dest)->set_raw_from_wire(bytes, ContainedEncoding::PerUnaligned);

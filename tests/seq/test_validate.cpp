@@ -357,13 +357,14 @@ int main() {
         buf.back() = 99;  // the ENUMERATED contents octet ends the encoding
         reset_validate_fail_count();
         HasColor out{};
+        bool decoded = false;
         { BerReader rd{std::span<const uint8_t>{buf.data(), buf.size()}};
           BerDecodeStream ds{rd};
-          (void)BerCodec::instance().decode(ds, HasColor::asn_DEF, &out); }
+          decoded = BerCodec::instance().decode(ds, HasColor::asn_DEF, &out).has_value(); }
         const auto got = validate_fail_count();
-        if (got != 1 || out.v.value() != 99) {
-            std::printf("  \033[31mFAIL\033[0m  Color 99 BER decode — expected 1 fail and value 99, got %llu, %ld\n",
-                        got, out.v.value());
+        if (!decoded || got != 1 || out.v.value() != 99) {
+            std::printf("  \033[31mFAIL\033[0m  Color 99 BER decode — expected decode OK, 1 fail, value 99; got %s, %llu, %ld\n",
+                        decoded ? "OK" : "error", got, out.v.value());
             ++failures;
         } else {
             std::printf("  \033[32mPASS\033[0m  Color 99 BER decode          → 1 (decoder reports it)\n");

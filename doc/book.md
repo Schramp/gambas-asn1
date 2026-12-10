@@ -1512,9 +1512,10 @@ Causes of a per-record error:
   the application to inspect or log. The getters `origin()` (the codec) and
   `bytes()` (the octets) are read-only; `tag()` is set for a BER alternative
   only and `index()` for a PER one only (both `std::optional`), so neither
-  returns a placeholder. A PER alternative is kept only once its open-type
-  octets are read completely: a truncated one fails the decode and leaves
-  the CHOICE as it was. Copies and moves carry it, and
+  returns a placeholder. An unknown PER alternative is kept only once its
+  open-type octets are read completely: a truncated one fails the decode
+  without replacing the CHOICE's previous value. (A truncated *known*
+  alternative still leaves that alternative selected with a partial value.) Copies and moves carry it, and
   selecting an alternative drops it. It is held in the CHOICE's own
   alternative storage as a `std::string`, so an extensible CHOICE's storage
   is at least `sizeof(std::string)`. The string holds a small header before
@@ -1919,7 +1920,7 @@ Set before running any binary linked against `libasn1cpp_runtime`:
 | `0x10` | `DBG_BER_WRITE` | BER encode — member name, tag, EXPLICIT/IMPLICIT, byte count |
 | `0x40` | `DBG_VALIDATE_TRACE` | Constraint violations — type name, delta, codec (all encodings) |
 | `0x80` | `DBG_BER_SEGMENTS` | BER decode of a constructed-form string — universal tag of the segments, octets read, octets joined (C++, Rust) |
-| `0x100` | `DBG_UNKNOWN_EXT` | Decode, every codec: an ENUMERATED item or CHOICE alternative of a newer schema version kept for inspection — codec, type, what was kept (C++) |
+| `0x100` | `DBG_UNKNOWN_EXT` | Decode, every codec of the C++ runtime (the Rust and Java runtimes print nothing): an ENUMERATED item or CHOICE alternative of a newer schema version kept for inspection — codec, type, what was kept |
 
 ```bash
 # Trace BER encoding:

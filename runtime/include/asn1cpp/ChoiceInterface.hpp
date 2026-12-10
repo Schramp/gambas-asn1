@@ -23,8 +23,9 @@ namespace detail { struct RuntimeAccess; }
 /// known alternatives (X.691 §23) and the open-type octets (§11.2). Each
 /// codec carries only one of tag and index, so tag() is set for a BER
 /// alternative only and index() for a PER one only. All fields are read
-/// through getters, so no caller can change the origin and read a
-/// placeholder as a real tag or index.
+/// through getters and only the CHOICE can create one, so no caller can
+/// change the origin or build an empty one and read a placeholder as a
+/// real tag or index.
 struct ChoiceUnknownExtension {
     enum class Origin : uint8_t { Ber, Per };
 
@@ -40,6 +41,7 @@ struct ChoiceUnknownExtension {
 
 private:
     friend class ChoiceInterface;
+    ChoiceUnknownExtension() = default;  // only ChoiceInterface::unknown_extension() makes one
     Origin                   origin_ = Origin::Ber;
     std::span<const uint8_t> bytes_;
     Tag                      tag_{};
