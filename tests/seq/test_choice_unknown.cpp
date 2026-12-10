@@ -25,6 +25,8 @@
 #include "ExtHolderV2.hpp"
 #include "GroupHolderV1.hpp"
 #include "GroupHolderV2.hpp"
+#include "MixedHolderV1.hpp"
+#include "MixedHolderV2.hpp"
 
 using namespace asn1;
 static int failures = 0;
@@ -223,6 +225,24 @@ static void test_positions() {
             jer_enc(GroupHolderV1::asn_DEF, &g1, &f_jer);
             check("  ...BER, PER, XER and JER encode all fail", f_ber && f_per && f_xer && f_jer);
         }
+    }
+    // A single extension addition after a group can be left out on its own
+    // (X.691 §19.9: its own presence bit), also when the group is present.
+    for (bool per : {false, true}) {
+        MixedHolderV2 x2;
+        x2.n = Integer{7};
+        x2.k = std::make_unique<Integer>(3);
+        x2.m = std::make_unique<MsgV2>(v2_d());
+        auto wire = per ? per_enc(MixedHolderV2::asn_DEF, &x2) : ber_enc(MixedHolderV2::asn_DEF, &x2);
+        MixedHolderV1 x1;
+        bool ok = per ? per_dec(wire, MixedHolderV1::asn_DEF, &x1) : ber_dec(wire, MixedHolderV1::asn_DEF, &x1);
+        printf("  [%s, single addition after a group]\n", per ? "PER" : "BER");
+        check("  v1 decodes, m holds the unknown alternative", ok && x1.m && x1.m->unknown_extension() && x1.k);
+        auto out = per ? per_enc(MixedHolderV1::asn_DEF, &x1, &failed) : ber_enc(MixedHolderV1::asn_DEF, &x1, &failed);
+        MixedHolderV2 back;
+        bool ok2 = per ? per_dec(out, MixedHolderV2::asn_DEF, &back) : ber_dec(out, MixedHolderV2::asn_DEF, &back);
+        check("  ...encode succeeds with m left out, group kept",
+              !failed && ok2 && !back.m && back.k && back.k->value() == 3);
     }
     GroupHolderV1 none;
     none.n = Integer{7};

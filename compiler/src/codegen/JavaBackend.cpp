@@ -743,12 +743,16 @@ void JavaBackend::emit_sequence(const SequenceSpec& spec, TypeOutputSession& ses
                              spec.ext_unit_is_group[u] ? "true" : "false");
     for (size_t i = 0; i < spec.member_group_optional.size(); ++i)
         group_optional += std::format("{}{}", i ? ", " : "", spec.member_group_optional[i] ? "true" : "false");
+    std::string group_mandatory;
+    for (size_t i = 0; i < spec.member_group_mandatory.size(); ++i)
+        group_mandatory += std::format("{}{}", i ? ", " : "", spec.member_group_mandatory[i] ? "true" : "false");
     // Contained members are decoded after the others, so a `when` condition sees its sibling.
     std::string contained;
     for (size_t i = 0; i < spec.members.size(); ++i)
         if (spec.members[i].contained) contained += std::format("{}{}", contained.empty() ? "" : ", ", i);
-    os << std::format("),\n            {}, {}, {}, java.util.List.of({}), java.util.List.of({}), java.util.List.of({}));\n\n",
-                      spec.ext_at, spec.roms_count, spec.is_set ? "true" : "false", units, group_optional, contained);
+    os << std::format("),\n            {}, {}, {}, java.util.List.of({}), java.util.List.of({}), java.util.List.of({}), java.util.List.of({}));\n\n",
+                      spec.ext_at, spec.roms_count, spec.is_set ? "true" : "false", units, group_optional, group_mandatory,
+                      contained);
 
     for (size_t i = 0; i < spec.members.size(); ++i) {
         const auto& m = spec.members[i];

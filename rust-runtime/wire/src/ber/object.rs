@@ -654,6 +654,7 @@ mod tests {
         is_set: false,
         ext_units: &[],
         group_member_optional: &[],
+        group_member_mandatory: &[],
         contained_members: &[],
     };
 
@@ -707,6 +708,7 @@ mod tests {
         is_set: false,
         ext_units: &[],
         group_member_optional: &[],
+        group_member_mandatory: &[],
         contained_members: &[],
     };
 
@@ -808,6 +810,7 @@ mod tests {
         is_set: false,
         ext_units: &[],
         group_member_optional: &[],
+        group_member_mandatory: &[],
         contained_members: &[],
     };
 
@@ -988,6 +991,7 @@ mod tests {
         is_set: false,
         ext_units: &[],
         group_member_optional: &[],
+        group_member_mandatory: &[],
         contained_members: &[],
     };
 

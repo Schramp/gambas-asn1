@@ -751,6 +751,7 @@ mod tests {
         is_set: false,
         ext_units: &[],
         group_member_optional: &[],
+        group_member_mandatory: &[],
         contained_members: &[],
     };
     impl Asn1Seq for NoSeq {
