@@ -37,6 +37,10 @@ import java.util.List;
  * written yet fail the encode or decode.
  */
 public final class PerObject {
+    /** Lets this decoder create content of a newer schema version (X.680 §52.1). */
+    private static final io.github.schramp.gambasasn1.wire.spec.RuntimeKey KEY =
+            io.github.schramp.gambasasn1.wire.spec.RuntimeKey.get();
+
     private PerObject() {
     }
 
@@ -630,7 +634,7 @@ public final class PerObject {
         long ext = PerLength.getNormallySmall(r);
         byte[] field = PerLength.getOctets(r);
         if (ext >= spec.alternatives().size() - root) {
-            ch.setUnknownExtension(Asn1Choice.UnknownExtension.per(ext, field));
+            ch.setUnknownExtension(Asn1Choice.UnknownExtension.per(KEY, ext, field));
             return;
         }
         int i = root + (int) ext;

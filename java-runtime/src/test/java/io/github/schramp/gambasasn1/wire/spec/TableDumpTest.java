@@ -74,7 +74,7 @@ class TableDumpTest {
 
     private static SequenceSpec seq(String name, MemberMeta... members) {
         return new SequenceSpec(name, Tag.universal(UniversalTag.SEQUENCE, true), List.of(members), -1, 0, false,
-                List.of(), List.of(), List.of());
+                List.of(), List.of(), List.of(), List.of());
     }
 
     /** enum_item_names_test.asn1: {@code EinEnum}. */

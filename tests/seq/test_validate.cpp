@@ -347,6 +347,29 @@ int main() {
     // ENUMERATED: the decoder itself reports a number outside the items.
     { HasColor h{}; h.v = Color::blue;                        expect_rt("Color blue roundtrip        → 0", h, HasColor::asn_DEF, 0); }
     { HasColor h{}; h.v = Color(static_cast<Color::Enm>(99)); expect_rt("Color 99 roundtrip          → 1 (encode refuses it)", h, HasColor::asn_DEF, 1); }
+    // ENUMERATED: a number outside the items of a non-extensible type, read
+    // from the wire, is stored and reported by the decoder (store_decoded_enum).
+    {
+        HasColor h{}; h.v = Color::blue;
+        std::vector<uint8_t> buf;
+        { BerWriter w{buf}; BerEncodeStream es{w};
+          BerCodec::instance().encode(es, HasColor::asn_DEF, &h); }
+        buf.back() = 99;  // the ENUMERATED contents octet ends the encoding
+        reset_validate_fail_count();
+        HasColor out{};
+        bool decoded = false;
+        { BerReader rd{std::span<const uint8_t>{buf.data(), buf.size()}};
+          BerDecodeStream ds{rd};
+          decoded = BerCodec::instance().decode(ds, HasColor::asn_DEF, &out).has_value(); }
+        const auto got = validate_fail_count();
+        if (!decoded || got != 1 || out.v.value() != 99) {
+            std::printf("  \033[31mFAIL\033[0m  Color 99 BER decode — expected decode OK, 1 fail, value 99; got %s, %llu, %ld\n",
+                        decoded ? "OK" : "error", got, out.v.value());
+            ++failures;
+        } else {
+            std::printf("  \033[32mPASS\033[0m  Color 99 BER decode          → 1 (decoder reports it)\n");
+        }
+    }
     { HasPct h{}; h.v = 200;  expect_rt("PercentInt invalid roundtrip→ 2",  h, HasPct::asn_DEF, 2); }
     { HasTariff h{}; h.v = 1500; expect_rt("Tariff valid roundtrip      → 0", h, HasTariff::asn_DEF, 0); }
     { HasTariff h{}; h.v = 500;  expect_rt("Tariff invalid roundtrip    → 2", h, HasTariff::asn_DEF, 2); }

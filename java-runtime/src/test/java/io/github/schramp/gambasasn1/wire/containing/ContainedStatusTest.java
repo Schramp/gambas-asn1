@@ -67,7 +67,7 @@ class ContainedStatusTest {
                             XerInstruction.DEFAULT, null),
                     new MemberMeta("payload", t1, false, new BerTagging.Implicit(t1), Constraints.UNCONSTRAINED,
                             XerInstruction.DEFAULT, cs)),
-                    -1, 0, false, List.of(), List.of(), List.of(1));
+                    -1, 0, false, List.of(), List.of(), List.of(), List.of(1));
         }
 
         @Override

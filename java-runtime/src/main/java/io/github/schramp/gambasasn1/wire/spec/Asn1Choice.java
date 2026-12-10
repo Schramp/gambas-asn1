@@ -10,11 +10,13 @@ public interface Asn1Choice {
      * codec carried it for inspection. BER carries the TLV: {@link #tag()}
      * and {@link #bytes()}, its contents octets. PER carries the extension
      * index past the known alternatives (X.691 §23.8) and the open-type
-     * octets.
+     * octets. Each codec carries only one of tag and index, so {@link #tag()}
+     * is present for a BER alternative only and {@link #index()} for a PER
+     * one only: no placeholder can be read as a real tag or index.
      *
      * <p>An unsupported extension, kept for inspection only: only the
-     * runtime's decoders create one (the factories
-     * refuse any other caller), and no encoder writes it. A SEQUENCE/SET
+     * runtime's decoders create one (the factories require the
+     * {@link RuntimeKey}), and no encoder writes it. A SEQUENCE/SET
      * member holding it is left out where the member is OPTIONAL, DEFAULT or
      * an extension addition; anywhere else the encode fails.
      */
@@ -24,8 +26,8 @@ public interface Asn1Choice {
         public enum Origin { BER, PER }
 
         private final Origin origin;
-        private final Tag tag;
-        private final long index;
+        private final Tag tag;      // BER only, else null
+        private final long index;   // PER only, else unused
         private final byte[] bytes;
 
         private UnknownExtension(Origin origin, Tag tag, long index, byte[] bytes) {
@@ -35,16 +37,23 @@ public interface Asn1Choice {
             this.bytes = bytes;
         }
 
-        /** A BER alternative: its TLV's tag and contents octets. Decoders only. */
-        public static UnknownExtension ber(Tag tag, byte[] bytes) {
-            RuntimeOnly.check("UnknownExtension.ber");
-            return new UnknownExtension(Origin.BER, tag, 0, bytes.clone());
+        /**
+         * A BER alternative: its TLV's tag and contents octets. Decoders only;
+         * takes ownership of {@code bytes}, which the decoder allocated for it.
+         */
+        public static UnknownExtension ber(RuntimeKey key, Tag tag, byte[] bytes) {
+            RuntimeKey.require(key, "UnknownExtension.ber");
+            return new UnknownExtension(Origin.BER, java.util.Objects.requireNonNull(tag), 0, bytes);
         }
 
-        /** A PER alternative: its extension index and open-type octets. Decoders only. */
-        public static UnknownExtension per(long index, byte[] bytes) {
-            RuntimeOnly.check("UnknownExtension.per");
-            return new UnknownExtension(Origin.PER, Tag.context(0, false), index, bytes.clone());
+        /**
+         * A PER alternative: its extension index and open-type octets.
+         * Decoders only; takes ownership of {@code bytes}, which the decoder
+         * allocated for it.
+         */
+        public static UnknownExtension per(RuntimeKey key, long index, byte[] bytes) {
+            RuntimeKey.require(key, "UnknownExtension.per");
+            return new UnknownExtension(Origin.PER, null, index, bytes);
         }
 
         /** Codec it was read from. */
@@ -52,14 +61,14 @@ public interface Asn1Choice {
             return origin;
         }
 
-        /** BER: the TLV's tag. */
-        public Tag tag() {
-            return tag;
+        /** BER: the TLV's tag (X.690 §8.1.2); empty for a PER alternative. */
+        public java.util.Optional<Tag> tag() {
+            return java.util.Optional.ofNullable(tag);
         }
 
-        /** PER: extension index past the known alternatives. */
-        public long index() {
-            return index;
+        /** PER: extension index past the known alternatives (X.691 §23); empty for a BER alternative. */
+        public java.util.OptionalLong index() {
+            return origin == Origin.PER ? java.util.OptionalLong.of(index) : java.util.OptionalLong.empty();
         }
 
         /** BER contents octets / PER open-type octets (a copy). */
@@ -69,7 +78,7 @@ public interface Asn1Choice {
 
         @Override
         public boolean equals(Object o) {
-            return o instanceof UnknownExtension u && u.origin == origin && u.tag.equals(tag) && u.index == index
+            return o instanceof UnknownExtension u && u.origin == origin && java.util.Objects.equals(u.tag, tag) && u.index == index
                     && java.util.Arrays.equals(u.bytes, bytes);
         }
 

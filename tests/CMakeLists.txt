@@ -951,6 +951,8 @@ add_custom_command(
             ${CHOICE_UNKNOWN_GEN_DIR}/HolderV1.hpp ${CHOICE_UNKNOWN_GEN_DIR}/HolderV1.cpp
             ${CHOICE_UNKNOWN_GEN_DIR}/HolderV2.hpp ${CHOICE_UNKNOWN_GEN_DIR}/HolderV2.cpp
             ${CHOICE_UNKNOWN_GEN_DIR}/MandatoryV1.hpp ${CHOICE_UNKNOWN_GEN_DIR}/MandatoryV1.cpp
+            ${CHOICE_UNKNOWN_GEN_DIR}/MixedHolderV1.hpp ${CHOICE_UNKNOWN_GEN_DIR}/MixedHolderV1.cpp
+            ${CHOICE_UNKNOWN_GEN_DIR}/MixedHolderV2.hpp ${CHOICE_UNKNOWN_GEN_DIR}/MixedHolderV2.cpp
             ${CHOICE_UNKNOWN_GEN_DIR}/MandatoryV2.hpp ${CHOICE_UNKNOWN_GEN_DIR}/MandatoryV2.cpp
             ${CHOICE_UNKNOWN_GEN_DIR}/ListV1.hpp ${CHOICE_UNKNOWN_GEN_DIR}/ListV1.cpp
             ${CHOICE_UNKNOWN_GEN_DIR}/ListV2.hpp ${CHOICE_UNKNOWN_GEN_DIR}/ListV2.cpp
@@ -970,6 +972,8 @@ add_executable(test_choice_unknown seq/test_choice_unknown.cpp
     ${CHOICE_UNKNOWN_GEN_DIR}/HolderV1.cpp
     ${CHOICE_UNKNOWN_GEN_DIR}/HolderV2.cpp
     ${CHOICE_UNKNOWN_GEN_DIR}/MandatoryV1.cpp
+    ${CHOICE_UNKNOWN_GEN_DIR}/MixedHolderV1.cpp
+    ${CHOICE_UNKNOWN_GEN_DIR}/MixedHolderV2.cpp
     ${CHOICE_UNKNOWN_GEN_DIR}/MandatoryV2.cpp
     ${CHOICE_UNKNOWN_GEN_DIR}/ListV1.cpp
     ${CHOICE_UNKNOWN_GEN_DIR}/ListV2.cpp
@@ -980,6 +984,17 @@ add_executable(test_choice_unknown seq/test_choice_unknown.cpp
 target_include_directories(test_choice_unknown PRIVATE ${CHOICE_UNKNOWN_GEN_DIR})
 target_link_libraries(test_choice_unknown PRIVATE asn1cpp_runtime)
 add_test(NAME choice_unknown COMMAND test_choice_unknown)
+
+# DBG_UNKNOWN_EXT (0x100): every decoder that keeps an ENUMERATED item or
+# CHOICE alternative of a newer schema version prints a trace line.
+add_test(NAME unknown_ext_trace
+    COMMAND sh -c "set -e; out=$(ASN1CPP_DEBUG=0x100 '$<TARGET_FILE:test_enum_unknown>' 2>&1 >/dev/null; \
+                             ASN1CPP_DEBUG=0x100 '$<TARGET_FILE:test_choice_unknown>' 2>&1 >/dev/null); \
+        for p in 'BER ColorV1: ENUMERATED value' 'PER ColorV1: ENUMERATED extension ordinal' \
+                 'XER ColorV1: ENUMERATED identifier' 'JER ColorV1: ENUMERATED identifier' \
+                 'BER MsgV1: CHOICE alternative' 'PER MsgV1: CHOICE extension index'; do \
+            printf '%s\\n' \"$out\" | grep -qF \"[UNKNOWN-EXT-KEEP] $p\" || { echo \"missing trace: $p\"; exit 1; }; \
+        done")
 
 # ---- CHOICE selection state after a failed alternative decode ---------------
 set(CHOICE_STATE_GEN_DIR ${CMAKE_CURRENT_BINARY_DIR}/gen_choice_state_test)

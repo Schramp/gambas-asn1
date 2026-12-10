@@ -657,14 +657,8 @@ public:
     DecodeResult decode(const PerCodec&, PerDecodeStream& stream,
                         const TypeDescriptor& def, Asn1Object* dest) const override {
         std::vector<uint8_t> bytes;
-        auto len_r = decode_ext_size_and_items(stream, def.constraints, [&](std::size_t m) -> DecodeResult {
-            bytes.reserve(bytes.size() + m);
-            for (std::size_t i = 0; i < m; ++i) {
-                auto b = stream.get_bits(8);
-                if (!b) return decode_err(b.error());
-                bytes.push_back(static_cast<uint8_t>(*b));
-            }
-            return decode_ok();
+        auto len_r = decode_ext_size_and_items(stream, def.constraints, [&](std::size_t m) {
+            return per_detail::append_octets(stream, bytes, m);
         });
         if (!len_r) return decode_err(len_r.error());
         *static_cast<OctetString*>(dest) = OctetString{std::move(bytes)};
@@ -692,14 +686,8 @@ public:
     DecodeResult decode(const PerCodec&, PerDecodeStream& stream,
                         const TypeDescriptor& def, Asn1Object* dest) const override {
         std::vector<uint8_t> bytes;
-        auto len_r = decode_ext_size_and_items(stream, def.constraints, [&](std::size_t m) -> DecodeResult {
-            bytes.reserve(bytes.size() + m);
-            for (std::size_t i = 0; i < m; ++i) {
-                auto b = stream.get_bits(8);
-                if (!b) return decode_err(b.error());
-                bytes.push_back(static_cast<uint8_t>(*b));
-            }
-            return decode_ok();
+        auto len_r = decode_ext_size_and_items(stream, def.constraints, [&](std::size_t m) {
+            return per_detail::append_octets(stream, bytes, m);
         });
         if (!len_r) return decode_err(len_r.error());
         static_cast<ContainedBase*>(dest)->set_raw_from_wire(bytes, ContainedEncoding::PerUnaligned);
@@ -1021,6 +1009,9 @@ public:
             // Compare before adding: the ordinal is any value up to INT_MAX
             // (X.691 §11.6 sets no limit), so root count + ordinal can overflow.
             if (*ord >= spec.count - rcount) {
+                if (detail::trace_unknown_kept())
+                    std::fprintf(stderr, "[UNKNOWN-EXT-KEEP] PER %s: ENUMERATED extension ordinal %llu — kept\n",
+                                 def.name, static_cast<unsigned long long>(*ord));
                 detail::RuntimeAccess::set_ordinal(*static_cast<EnumValue*>(dest), *ord);
                 return decode_ok();
             }
@@ -1480,6 +1471,17 @@ public:
             encode_open_type(codec, stream, *alt.type_descriptor, mptr);
         }
     }
+    /// @brief Decode a CHOICE (X.691 §23): a root alternative by its
+    ///        constrained index, an extension alternative by its normally
+    ///        small index and open type (§23.8, §11.2). An extension index
+    ///        past the known alternatives is kept with its open-type octets
+    ///        as an unknown extension (X.680 §52.1).
+    ///        A truncated one fails and leaves the CHOICE as it was.
+    /// @param codec   The codec, for the alternative's own decode.
+    /// @param stream  Input stream positioned at the CHOICE.
+    /// @param def     The CHOICE type (def.choice_spec non-null).
+    /// @param dest    The ChoiceInterface to fill.
+    /// @return The first error, if any.
     DecodeResult decode(const PerCodec& codec, PerDecodeStream& stream,
                         const TypeDescriptor& def, Asn1Object* dest) const override {
         auto ok = decode_alternative(codec, stream, def, dest);
@@ -1549,9 +1551,15 @@ public:
             }
             // An alternative of a newer schema version: keep its index and
             // open-type octets for inspection (X.680 §52.1, X.691 §23.8).
-            auto bytes = PerCodec::take_ext(stream);
-            if (!bytes) return decode_err(bytes.error());
-            detail::RuntimeAccess::set_per(*ch, *ext_idx_r, *bytes);
+            // Read them completely before the CHOICE changes, so a failed
+            // read leaves its previous value.
+            std::string kept = detail::RuntimeAccess::per_buffer(static_cast<long>(*ext_idx_r));
+            const std::size_t header = kept.size();
+            if (auto r = PerCodec::take_ext(stream, kept); !r) return r;
+            if (detail::trace_unknown_kept())
+                std::fprintf(stderr, "[UNKNOWN-EXT-KEEP] PER %s: CHOICE extension index %lld, %zu open-type octets — kept\n",
+                             def.name, static_cast<long long>(*ext_idx_r), kept.size() - header);
+            detail::RuntimeAccess::keep_per(*ch, std::move(kept));
             return decode_ok();
         }
     }

@@ -33,6 +33,7 @@ import io.github.schramp.gambasasn1.wire.jer.JerObject;
 import io.github.schramp.gambasasn1.wire.per.PerObject;
 import io.github.schramp.gambasasn1.wire.spec.Asn1Choice;
 import io.github.schramp.gambasasn1.wire.spec.EnumUnknown;
+import io.github.schramp.gambasasn1.wire.spec.RuntimeKey;
 import io.github.schramp.gambasasn1.wire.types.Asn1Boolean;
 import io.github.schramp.gambasasn1.wire.types.Asn1Integer;
 import io.github.schramp.gambasasn1.wire.xer.XerObject;
@@ -90,6 +91,23 @@ class UnknownItemsTest {
         assertThrows(DecodeException.class, () -> BerObject.decode(new FixedColor(), wire));
     }
 
+    /** Equal unknown items are equal whatever item the object held before decoding. */
+    @Test
+    void unknownItemEqualityIgnoresTheEarlierItem() throws DecodeException {
+        byte[] wire = BerObject.encode(v2(ColorV2.Value.magenta));
+        ColorV1 fresh = new ColorV1();
+        BerObject.decode(fresh, wire);
+        ColorV1 reused = new ColorV1();
+        reused.set(ColorV1.Value.green);
+        BerObject.decode(reused, wire);
+        assertEquals(fresh.unknown(), reused.unknown());
+        assertEquals(fresh, reused);
+        assertEquals(fresh.hashCode(), reused.hashCode());
+        ColorV1 green = new ColorV1();
+        green.set(ColorV1.Value.green);
+        assertFalse(reused.equals(green));
+    }
+
     @Test
     void xerAndJerUnknownIdentifierIsKept() throws DecodeException {
         PaletteV1 p = new PaletteV1();
@@ -116,12 +134,15 @@ class UnknownItemsTest {
 
     @Test
     void unknownContentIsCreatedByTheDecodersOnly() {
-        assertThrows(UnsupportedOperationException.class, () -> EnumUnknown.ofValue(10));
+        assertEquals("RuntimeKey: content of a newer schema version is created by the decoders only",
+                assertThrows(UnsupportedOperationException.class, RuntimeKey::get).getMessage());
+        assertEquals("EnumUnknown.ofValue: content of a newer schema version is created by the decoders only",
+                assertThrows(UnsupportedOperationException.class, () -> EnumUnknown.ofValue(null, 10)).getMessage());
         ColorV1 c = new ColorV1();
-        assertThrows(UnsupportedOperationException.class, () -> EnumUnknown.setNumber(c, ColorV1.ENUM_SPEC, 10));
+        assertThrows(UnsupportedOperationException.class, () -> EnumUnknown.setNumber(null, c, ColorV1.ENUM_SPEC, 10));
         assertNull(c.unknown());
-        assertTrue(EnumUnknown.setNumber(c, ColorV1.ENUM_SPEC, 2));
-        assertThrows(UnsupportedOperationException.class, () -> Asn1Choice.UnknownExtension.per(1, new byte[0]));
+        assertTrue(EnumUnknown.setNumber(null, c, ColorV1.ENUM_SPEC, 2));
+        assertThrows(UnsupportedOperationException.class, () -> Asn1Choice.UnknownExtension.per(null, 1, new byte[0]));
     }
 
     @Test
@@ -150,7 +171,7 @@ class UnknownItemsTest {
         MsgV1 m = new MsgV1();
         PerObject.decode(m, wire);
         assertEquals(Asn1Choice.UnknownExtension.Origin.PER, m.unknownExtension().origin());
-        assertEquals(1, m.unknownExtension().index());
+        assertEquals(java.util.OptionalLong.of(1), m.unknownExtension().index());
         assertEquals("CHOICE MsgV1: extension alternative of a newer schema version, read from PER, has no PER encoding",
                 assertThrows(EncodeException.class, () -> PerObject.encode(m)).getMessage());
         assertEquals("CHOICE MsgV1: extension alternative of a newer schema version, read from PER, has no BER encoding",

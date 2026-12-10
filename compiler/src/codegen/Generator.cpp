@@ -2481,9 +2481,13 @@ SequenceSpec Generator::emit_sequence_definition(const ast::TypeDef& def, TypeOu
         if (any_group) {
             const int first_ext = static_cast<int>(root_order.size());
             spec.member_group_optional.assign(spec.members.size(), false);
+            spec.member_group_mandatory.assign(spec.members.size(), false);
             for (std::size_t k = 0; k < sm_ext.size(); ++k) {
                 const int idx = first_ext + static_cast<int>(k);
                 spec.member_group_optional[idx] = sm_ext[k]->group_optional;
+                // X.680 §25.13: a present group carries all its members not
+                // marked OPTIONAL/DEFAULT.
+                spec.member_group_mandatory[idx] = sm_ext[k]->ext_group != 0 && !sm_ext[k]->group_optional;
                 const bool continues = k > 0 && sm_ext[k]->ext_group != 0 &&
                                        sm_ext[k]->ext_group == sm_ext[k - 1]->ext_group;
                 if (continues) {

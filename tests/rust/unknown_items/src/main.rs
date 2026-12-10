@@ -117,7 +117,7 @@ fn test_choice(f: &mut i32) {
     let wire = per::object::encode_pdu(&v2_d()).unwrap();
     let m = per::object::decode_pdu::<M1>(&wire);
     check("v1 decodes v2 alternative d as extension index 1",
-          m.as_ref().is_ok_and(|m| m.extract_unknown_extension().is_some_and(|e| e.origin() == UnknownOrigin::Per && e.index() == 1)), f);
+          m.as_ref().is_ok_and(|m| m.extract_unknown_extension().is_some_and(|e| e.origin() == UnknownOrigin::Per && e.index() == Some(1) && e.tag().is_none())), f);
     if let Ok(m) = &m {
         check("  ...PER encode fails (unsupported extension)",
               err(per::object::encode_pdu(m)) == "CHOICE MsgV1: extension alternative of a newer schema version, read from PER, has no PER encoding", f);

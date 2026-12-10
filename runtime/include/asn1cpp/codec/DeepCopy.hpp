@@ -13,6 +13,9 @@ namespace asn1 {
 ///
 /// SEQUENCE: copies each member field-by-field; optional members are set/cleared to match src.
 /// CHOICE:   selects src's alternative in dst with emplace_alt, then recursively copies it.
+///           With nothing selected in src, dst selects nothing and copies an
+///           alternative of a newer schema version src keeps (X.680 §52.1),
+///           so a copy can be inspected like the original.
 /// SEQOF:    resizes dst to match src count, recursively copies each element.
 /// Primitive / ENUMERATED / leaf: destroy-then-clone (placement-new copy from src).
 /// @param def  Type descriptor shared by \p dst and \p src.

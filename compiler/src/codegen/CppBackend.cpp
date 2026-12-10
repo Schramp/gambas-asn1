@@ -1048,8 +1048,10 @@ void CppBackend::emit_sequence_definition(const SequenceSpec& spec, std::ostream
                           join(spec.ext_unit_ends, [](int x) { return std::to_string(x); }));
         os << std::format("static const bool {}_ext_unit_group[] = {{ {} }};\n", cname,
                           join(spec.ext_unit_is_group, b));
-        os << std::format("static const bool {}_group_member_optional[] = {{ {} }};\n\n", cname,
+        os << std::format("static const bool {}_group_member_optional[] = {{ {} }};\n", cname,
                           join(spec.member_group_optional, b));
+        os << std::format("static const bool {}_group_member_mandatory[] = {{ {} }};\n\n", cname,
+                          join(spec.member_group_mandatory, b));
     }
 
     // Contained fields (X.682 §11), decoded after all members.
@@ -1080,6 +1082,10 @@ void CppBackend::emit_sequence_definition(const SequenceSpec& spec, std::ostream
         os << "    0, nullptr, nullptr, nullptr /* PER extension units */\n";
     if (!contained_idx.empty())
         os << std::format("    , {}, {}_contained_members /* contained fields */\n", contained_idx.size(), cname);
+    else if (has_units)
+        os << "    , 0, nullptr /* contained fields */\n";
+    if (has_units)
+        os << std::format("    , {}_group_member_mandatory /* mandatory extension-group members */\n", cname);
     os << "};\n\n";
 
     // TypeDescriptor

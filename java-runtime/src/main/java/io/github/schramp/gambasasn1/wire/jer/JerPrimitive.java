@@ -37,6 +37,10 @@ import java.util.regex.Pattern;
  * own constraints pick the BIT STRING and REAL forms.
  */
 public final class JerPrimitive {
+    /** Lets this decoder create content of a newer schema version (X.680 §52.1). */
+    private static final io.github.schramp.gambasasn1.wire.spec.RuntimeKey KEY =
+            io.github.schramp.gambasasn1.wire.spec.RuntimeKey.get();
+
     /** The text forms {@code strtod} accepts for a REAL number, without hex floats or words. */
     private static final Pattern DECIMAL = Pattern.compile("[+-]?(\\d+\\.?\\d*|\\.\\d+)([eE][+-]?\\d+)?");
 
@@ -141,7 +145,7 @@ public final class JerPrimitive {
             String name = r.readStringText();
             EnumEntry found = spec.entries().stream().filter(e -> e.name().equals(name)).findFirst().orElse(null);
             if (found == null) {
-                if (spec.extensible() && slot.enumSetUnknown(EnumUnknown.ofIdentifier())) {
+                if (spec.extensible() && slot.enumSetUnknown(EnumUnknown.ofIdentifier(KEY))) {
                     return;
                 }
                 throw new DecodeException("JER: unknown enum value: " + name, at);
@@ -155,7 +159,7 @@ public final class JerPrimitive {
                 throw new DecodeException("JER: invalid ENUMERATED: " + t, at);
             }
         }
-        if (!EnumUnknown.setNumber(slot, spec, v)) {
+        if (!EnumUnknown.setNumber(KEY, slot, spec, v)) {
             throw new DecodeException("JER: value " + v + " is not an item of " + spec.name(), at);
         }
     }

@@ -401,10 +401,13 @@ void JavaBackend::emit_enumerated(const EnumeratedSpec& spec, TypeOutputSession&
     os << "    @java.lang.Override\n";
     os << "    public boolean equals(java.lang.Object o) {\n";
     if (ext) {
-        os << std::format("        return o instanceof {} other && other.value == value && java.util.Objects.equals(other.unknown, unknown);\n", t);
+        // While an unknown item is held, value is a leftover from an earlier
+        // item and not part of the value: compare and hash the unknown item only.
+        os << std::format("        return o instanceof {} other && java.util.Objects.equals(other.unknown, unknown)\n"
+                          "                && (unknown != null || other.value == value);\n", t);
         os << "    }\n\n";
         os << "    @java.lang.Override\n";
-        os << "    public int hashCode() {\n        return java.util.Objects.hash(value, unknown);\n    }\n";
+        os << "    public int hashCode() {\n        return unknown != null ? unknown.hashCode() : value.hashCode();\n    }\n";
     } else {
         os << std::format("        return o instanceof {} other && other.value == value;\n", t);
         os << "    }\n\n";
@@ -740,12 +743,16 @@ void JavaBackend::emit_sequence(const SequenceSpec& spec, TypeOutputSession& ses
                              spec.ext_unit_is_group[u] ? "true" : "false");
     for (size_t i = 0; i < spec.member_group_optional.size(); ++i)
         group_optional += std::format("{}{}", i ? ", " : "", spec.member_group_optional[i] ? "true" : "false");
+    std::string group_mandatory;
+    for (size_t i = 0; i < spec.member_group_mandatory.size(); ++i)
+        group_mandatory += std::format("{}{}", i ? ", " : "", spec.member_group_mandatory[i] ? "true" : "false");
     // Contained members are decoded after the others, so a `when` condition sees its sibling.
     std::string contained;
     for (size_t i = 0; i < spec.members.size(); ++i)
         if (spec.members[i].contained) contained += std::format("{}{}", contained.empty() ? "" : ", ", i);
-    os << std::format("),\n            {}, {}, {}, java.util.List.of({}), java.util.List.of({}), java.util.List.of({}));\n\n",
-                      spec.ext_at, spec.roms_count, spec.is_set ? "true" : "false", units, group_optional, contained);
+    os << std::format("),\n            {}, {}, {}, java.util.List.of({}), java.util.List.of({}), java.util.List.of({}), java.util.List.of({}));\n\n",
+                      spec.ext_at, spec.roms_count, spec.is_set ? "true" : "false", units, group_optional, group_mandatory,
+                      contained);
 
     for (size_t i = 0; i < spec.members.size(); ++i) {
         const auto& m = spec.members[i];

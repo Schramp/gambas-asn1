@@ -1906,6 +1906,10 @@ void RustBackend::emit_sequence_definition(const SequenceSpec& spec, std::ostrea
                 group_opt += std::format("{}{}", i ? ", " : "", spec.member_group_optional[i] ? "true" : "false");
             os << std::format("    ext_units: &[{}],\n", units);
             os << std::format("    group_member_optional: &[{}],\n", group_opt);
+            std::string group_mand;
+            for (std::size_t i = 0; i < spec.member_group_mandatory.size(); ++i)
+                group_mand += std::format("{}{}", i ? ", " : "", spec.member_group_mandatory[i] ? "true" : "false");
+            os << std::format("    group_member_mandatory: &[{}],\n", group_mand);
             std::string contained_idx;
             for (std::size_t i = 0; i < spec.members.size(); ++i)
                 if (spec.members[i].contained)

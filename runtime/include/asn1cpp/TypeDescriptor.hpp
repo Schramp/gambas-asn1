@@ -255,6 +255,11 @@ struct SequenceSpec {
     /// \c decode_contained_members). 0 = none.
     int         contained_count = 0;
     const int*  contained_members = nullptr;
+    /// Per member: inside an extension addition group and not marked
+    /// OPTIONAL/DEFAULT, so present whenever its group is (X.680 §25.13).
+    /// Set only with the extension units. Last, so a table generated
+    /// without it leaves it null: no member counts as mandatory.
+    const bool* group_member_mandatory = nullptr;
 };
 
 /// @brief One BER dispatch entry: maps one BER tag to a CHOICE alternative index.
